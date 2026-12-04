@@ -1,4 +1,5 @@
 import { getDb, isFtsAvailable, uid } from "../db/database";
+import { sectionIdForPage } from "./plan";
 import {
   ChunkRow,
   Course,
@@ -233,6 +234,98 @@ function chunkFrom(r: Record<string, unknown>): ChunkRow {
     sectionId: String(r.section_id),
     text: String(r.text),
   };
+}
+
+/**
+ * Recherche restreinte a une section du plan : on ne renvoie que les extraits
+ * rattaches a `sectionId`. Si aucun extrait n'a encore ete rattache (cours
+ * importes avant l'ajout de cette fonctionnalite), on retombe sur une recherche
+ * classique dans tout le cours pour ne jamais laisser l'IA sans contexte.
+ */
+export async function searchChunksForSection(
+  courseId: string,
+  sectionId: string,
+  query: string,
+  k = 5
+): Promise<ChunkRow[]> {
+  if (!sectionId) return searchChunks(courseId, query, k);
+  const db = await getDb();
+  const safe = query.replace(/["']/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").trim();
+
+  const scoped = async (q: string, params: (string | number)[]): Promise<ChunkRow[]> => {
+    const rows = await db.getAllAsync<Record<string, unknown>>(q, params);
+    return rows.map(chunkFrom);
+  };
+
+  if (safe && isFtsAvailable()) {
+    try {
+      const ftsQuery = safe
+        .split(/\s+/)
+        .filter((w) => w.length > 2)
+        .map((w) => `${w}*`)
+        .join(" OR ");
+      if (ftsQuery) {
+        const rows = await scoped(
+          `SELECT c.* FROM chunks_fts f JOIN chunks c ON c.id = f.chunk_id
+           WHERE f.course_id = ? AND c.section_id = ? AND chunks_fts MATCH ?
+           ORDER BY rank LIMIT ?`,
+          [courseId, sectionId, ftsQuery, k]
+        );
+        if (rows.length) return rows;
+      }
+    } catch {
+      /* fallback */
+    }
+  }
+
+  if (safe) {
+    const words = safe.split(/\s+/).filter(Boolean).slice(0, 5);
+    if (words.length) {
+      const any = await scoped(
+        "SELECT * FROM chunks WHERE course_id = ? AND section_id = ? AND (" +
+          words.map(() => "text LIKE ?").join(" OR ") +
+          ") LIMIT ?",
+        [courseId, sectionId, ...words.map((w) => `%${w}%`), k]
+      );
+      if (any.length) return any;
+    }
+  }
+
+  const sectionRows = await scoped(
+    "SELECT * FROM chunks WHERE course_id = ? AND section_id = ? LIMIT ?",
+    [courseId, sectionId, k]
+  );
+  if (sectionRows.length) return sectionRows;
+
+  // Aucun extrait rattache a cette section : repli sur le cours entier pour
+  // ne pas priver l'IA de tout contexte (cours importes avant cette version).
+  return searchChunks(courseId, query, k);
+}
+
+/**
+ * Rattache chaque extrait a la section du plan couvrant sa page. Appele apres
+ * l'analyse du plan : les extraits etaient crees avant que les sections
+ * n'existent. Les pages hors plan restent en section ''.
+ */
+export async function assignChunksToSections(
+  courseId: string,
+  sections: CoursePlanSection[]
+): Promise<void> {
+  if (!sections.length) return;
+  const db = await getDb();
+  const pages = await db.getAllAsync<{ id: string; number: number }>(
+    "SELECT id, number FROM pages WHERE course_id = ?",
+    [courseId]
+  );
+  if (!pages.length) return;
+
+  for (const p of pages) {
+    const sectionId = sectionIdForPage(sections, Number(p.number));
+    await db.runAsync(
+      "UPDATE chunks SET section_id = ? WHERE course_id = ? AND page_id = ?",
+      [sectionId, courseId, p.id]
+    );
+  }
 }
 
 export function parseIdentity(json: string): CourseIdentity {

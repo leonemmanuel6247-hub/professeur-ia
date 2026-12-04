@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -12,13 +12,14 @@ import { useAppStore } from "../store/useAppStore";
 import { DiamondLogo } from "./DiamondLogo";
 import type { RootStackParamList } from "../nav-types";
 import { navigationRef } from "../nav";
+import { radius, shadow, spacing } from "../theme";
 
 const ITEMS: { label: string; route: keyof RootStackParamList; desc: string }[] = [
   { label: "Chat", route: "Chat", desc: "Le professeur" },
   { label: "Bibliotheque", route: "Library", desc: "Tes cours" },
   { label: "Importer", route: "Import", desc: "PDF ou photos" },
   { label: "Progres", route: "Progress", desc: "Maitrise" },
-  { label: "Reglages", route: "Settings", desc: "Theme, polices" },
+  { label: "Reglages", route: "Settings", desc: "Polices, donnees" },
   { label: "Profils IA", route: "Profiles", desc: "Cles et modeles" },
   { label: "Prompts", route: "Prompts", desc: "Personnalisation" },
   { label: "A propos", route: "About", desc: "Version" },
@@ -30,6 +31,13 @@ export function SideMenu() {
   const setOpen = useAppStore((s) => s.setMenuOpen);
   const anim = useRef(new Animated.Value(0)).current;
   const items = useRef(ITEMS.map(() => new Animated.Value(0))).current;
+  const [active, setActive] = useState<string>("");
+
+  useEffect(() => {
+    if (open && navigationRef.isReady()) {
+      setActive(navigationRef.getCurrentRoute()?.name ?? "");
+    }
+  }, [open]);
 
   useEffect(() => {
     Animated.timing(anim, {
@@ -63,23 +71,26 @@ export function SideMenu() {
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 900 }]}>
       <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3,5,14,0.62)", opacity: anim }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay, opacity: anim }]}
       />
       <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
       <Animated.View
-        style={{
-          position: "absolute",
-          top: 0,
-          bottom: 0,
-          left: 0,
-          width: 300,
-          backgroundColor: theme.surface,
-          borderRightWidth: 1,
-          borderRightColor: theme.border,
-          paddingTop: 64,
-          paddingHorizontal: 20,
-          transform: [{ translateX }],
-        }}
+        style={[
+          {
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: 300,
+            backgroundColor: theme.surface,
+            borderRightWidth: 1,
+            borderRightColor: theme.border,
+            paddingTop: 64,
+            paddingHorizontal: 20,
+            transform: [{ translateX }],
+          },
+          shadow.soft,
+        ]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 28 }}>
           <DiamondLogo size={44} />
@@ -87,35 +98,48 @@ export function SideMenu() {
             <Text style={{ color: theme.text, fontSize: 18, fontWeight: "800", letterSpacing: -0.3 }}>
               Professeur IA
             </Text>
-            <Text style={{ color: theme.textMuted, fontSize: 11, letterSpacing: 0.4 }}>MENU</Text>
+            <Text style={{ color: theme.textFaint, fontSize: 11, letterSpacing: 1.4, fontWeight: "700" }}>
+              MENU
+            </Text>
           </View>
         </View>
         <ScrollView showsVerticalScrollIndicator={false}>
-          {ITEMS.map((it, i) => (
-            <Animated.View
-              key={it.route}
-              style={{
-                opacity: items[i],
-                transform: [{ translateX: items[i].interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }],
-              }}
-            >
-              <Pressable
-                onPress={() => goTo(it.route)}
-                style={({ pressed }) => ({
-                  paddingVertical: 14,
-                  paddingHorizontal: 12,
-                  borderRadius: 14,
-                  marginBottom: 6,
-                  backgroundColor: pressed ? theme.surfaceAlt : "transparent",
-                  borderWidth: 1,
-                  borderColor: "transparent",
-                })}
+          {ITEMS.map((it, i) => {
+            const isActive = active === it.route;
+            return (
+              <Animated.View
+                key={it.route}
+                style={{
+                  opacity: items[i],
+                  transform: [{ translateX: items[i].interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }],
+                }}
               >
-                <Text style={{ color: theme.text, fontSize: 16, fontWeight: "700" }}>{it.label}</Text>
-                <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>{it.desc}</Text>
-              </Pressable>
-            </Animated.View>
-          ))}
+                <Pressable
+                  onPress={() => goTo(it.route)}
+                  style={({ pressed }) => ({
+                    paddingVertical: 14,
+                    paddingHorizontal: 14,
+                    borderRadius: radius.md,
+                    marginBottom: 6,
+                    backgroundColor: isActive ? theme.primarySurface : pressed ? theme.surfaceAlt : "transparent",
+                    borderWidth: 1,
+                    borderColor: isActive ? theme.primary : "transparent",
+                  })}
+                >
+                  <Text
+                    style={{
+                      color: isActive ? theme.primary : theme.text,
+                      fontSize: 16,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {it.label}
+                  </Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>{it.desc}</Text>
+                </Pressable>
+              </Animated.View>
+            );
+          })}
         </ScrollView>
       </Animated.View>
     </View>

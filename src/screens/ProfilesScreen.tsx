@@ -30,8 +30,14 @@ export function ProfilesScreen() {
   const load = async () => {
     try {
       setProfiles(await listProfiles());
-    } catch (e) {
-      setError(`Chargement des profils impossible : ${e instanceof Error ? e.message : String(e)}`);
+    } catch {
+      try {
+        await new Promise((r) => setTimeout(r, 300));
+        setProfiles(await listProfiles());
+      } catch (e) {
+        const detail = e instanceof Error ? e.message : String(e);
+        setError(`Chargement des profils impossible : ${detail || e}. Reessaie dans un instant.`);
+      }
     }
   };
   useEffect(() => {

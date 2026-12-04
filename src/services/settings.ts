@@ -3,7 +3,7 @@ import { AppSettings } from "../types";
 import { DEFAULT_PROMPTS } from "../prompts/defaults";
 
 const DEFAULTS: AppSettings = {
-  theme: "dark",
+  theme: "light",
   fontScale: 1,
   horsCoursEnabled: true,
   prompts: { ...DEFAULT_PROMPTS },
@@ -24,7 +24,7 @@ export async function loadSettings(): Promise<AppSettings> {
     /* keep defaults */
   }
   return {
-    theme: (map.theme as AppSettings["theme"]) || DEFAULTS.theme,
+    theme: "light",
     fontScale: map.fontScale ? Number(map.fontScale) : 1,
     horsCoursEnabled: map.horsCoursEnabled !== "0",
     prompts,

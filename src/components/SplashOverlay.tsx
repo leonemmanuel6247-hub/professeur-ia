@@ -63,15 +63,14 @@ export function SplashOverlay({ onDone }: { onDone: () => void }) {
     <Animated.View style={[StyleSheet.absoluteFill, styles.root, { opacity: fade }]}>
       <View style={styles.glowA} />
       <View style={styles.glowB} />
-      <Animated.View style={ringStyle(ring1, "#2EE9FF")} />
-      <Animated.View style={ringStyle(ring2, "#C77BFF")} />
+        <Animated.View style={ringStyle(ring1, "#00B8E6")} />
+        <Animated.View style={ringStyle(ring2, "#7C6BFF")} />
 
       <DiamondLogo size={180} />
 
       <Animated.View style={{ opacity: titleOpacity, transform: [{ translateY: titleY }], alignItems: "center" }}>
         <Text style={styles.title}>Professeur IA</Text>
-        <Text style={styles.tag}>L'intelligence au service de l'apprentissage</Text>
-        <Text style={styles.studio}>cree par AsTARTE STUDIO</Text>
+        <Text style={styles.tag}>Comprendre, demontrer, progresser</Text>
       </Animated.View>
     </Animated.View>
   );
@@ -79,7 +78,7 @@ export function SplashOverlay({ onDone }: { onDone: () => void }) {
 
 const styles = StyleSheet.create({
   root: {
-    backgroundColor: "#040615",
+    backgroundColor: "#F4F7FF",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 999,
@@ -89,7 +88,7 @@ const styles = StyleSheet.create({
     width: 380,
     height: 380,
     borderRadius: 380,
-    backgroundColor: "rgba(122,114,255,0.24)",
+    backgroundColor: "rgba(79,70,255,0.18)",
     top: "18%",
   },
   glowB: {
@@ -97,28 +96,20 @@ const styles = StyleSheet.create({
     width: 300,
     height: 300,
     borderRadius: 300,
-    backgroundColor: "rgba(46,233,255,0.18)",
+    backgroundColor: "rgba(0,184,230,0.15)",
     bottom: "16%",
   },
   title: {
-    color: "#F4F6FF",
+    color: "#0A1026",
     fontSize: 28,
     fontWeight: "800",
     letterSpacing: 1,
     marginTop: 30,
   },
   tag: {
-    color: "#9AA6DA",
+    color: "#5A678F",
     fontSize: 13,
     marginTop: 8,
     letterSpacing: 0.4,
-  },
-  studio: {
-    color: "#6E7BB0",
-    fontSize: 12,
-    marginTop: 22,
-    letterSpacing: 2,
-    fontWeight: "700",
-    textTransform: "uppercase",
   },
 });

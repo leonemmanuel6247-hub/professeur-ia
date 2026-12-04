@@ -81,7 +81,23 @@ function splitBlocks(src: string): Seg[] {
   return out;
 }
 
-function Inline({ text, color, muted, scale }: { text: string; color: string; muted: string; scale: number }) {
+function Inline({
+  text,
+  color,
+  muted,
+  scale,
+  codeBg,
+  codeColor,
+  horsColor,
+}: {
+  text: string;
+  color: string;
+  muted: string;
+  scale: number;
+  codeBg: string;
+  codeColor: string;
+  horsColor: string;
+}) {
   const parts = useMemo(() => {
     const re = /(\$\$[\s\S]+?\$\$|\$[^$\n]+\$|\*\*[^*]+\*\*|`[^`]+`|\[HORS COURS\][^\[]*)/g;
     const acc: { k: string; v: string }[] = [];
@@ -112,13 +128,13 @@ function Inline({ text, color, muted, scale }: { text: string; color: string; mu
           );
         if (p.k === "c")
           return (
-            <Text key={i} style={{ fontFamily: "monospace", backgroundColor: "#00000018", fontSize: 13 * scale }}>
+            <Text key={i} style={{ fontFamily: "monospace", backgroundColor: codeBg, fontSize: 13 * scale }}>
               {p.v}
             </Text>
           );
         if (p.k === "h")
           return (
-            <Text key={i} style={{ color: "#E36414", fontWeight: "700" }}>
+            <Text key={i} style={{ color: horsColor, fontWeight: "700" }}>
               {p.v}
             </Text>
           );
@@ -131,7 +147,7 @@ function Inline({ text, color, muted, scale }: { text: string; color: string; mu
               }}
               style={{
                 fontFamily: "monospace",
-                color: "#1A6B80",
+                color: codeColor,
                 fontStyle: "italic",
                 fontSize: (p.k === "ld" ? 16 : 14) * scale,
               }}
@@ -263,13 +279,13 @@ export function MarkdownView({ content }: { content: string }) {
             <View key={i} style={{ flexDirection: "row", marginBottom: 4, paddingLeft: 4, width: "100%" }}>
               <Text style={{ color: theme.primary, marginRight: 8 }}>•</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Inline text={b.text} color={theme.text} muted={theme.textMuted} scale={scale} />
+                <Inline text={b.text} color={theme.text} muted={theme.textMuted} scale={scale} codeBg={theme.codeBg} codeColor={theme.latexText} horsColor={theme.horsCours} />
               </View>
             </View>
           );
         return (
           <View key={i} style={{ marginBottom: 8 }}>
-            <Inline text={b.text} color={theme.text} muted={theme.textMuted} scale={scale} />
+            <Inline text={b.text} color={theme.text} muted={theme.textMuted} scale={scale} codeBg={theme.codeBg} codeColor={theme.latexText} horsColor={theme.horsCours} />
           </View>
         );
       })}

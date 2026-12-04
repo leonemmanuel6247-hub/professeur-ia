@@ -1,5 +1,5 @@
 import React from "react";
-import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
+import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Platform, View } from "react-native";
 import { navigationRef } from "./nav";
@@ -25,12 +25,11 @@ export type { RootStackParamList } from "./nav-types";
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function Navigation() {
-  const isDark = useAppStore((s) => s.isDark);
   const theme = useAppStore((s) => s.theme);
   const navTheme = {
-    ...(isDark ? DarkTheme : DefaultTheme),
+    ...DefaultTheme,
     colors: {
-      ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
+      ...DefaultTheme.colors,
       background: theme.bg,
       card: theme.surface,
       text: theme.text,

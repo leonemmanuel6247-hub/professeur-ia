@@ -123,7 +123,7 @@ export interface ExperienceRow {
 }
 
 export interface AppSettings {
-  theme: "light" | "dark" | "system";
+  theme: "light";
   fontScale: number;
   horsCoursEnabled: boolean;
   prompts: Record<string, string>;

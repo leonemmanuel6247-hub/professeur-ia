@@ -20,11 +20,11 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <View style={{ flex: 1, backgroundColor: "#040615", padding: 24, justifyContent: "center" }}>
-          <Text style={{ color: "#FF5C86", fontSize: 18, fontWeight: "700", marginBottom: 12 }}>
+        <View style={{ flex: 1, backgroundColor: "#F4F7FF", padding: 24, justifyContent: "center" }}>
+          <Text style={{ color: "#FF3B6B", fontSize: 18, fontWeight: "700", marginBottom: 12 }}>
             Erreur de chargement
           </Text>
-          <Text style={{ color: "#F4F6FF", fontSize: 14, lineHeight: 20 }}>
+          <Text style={{ color: "#0A1026", fontSize: 14, lineHeight: 20 }}>
             {this.state.error.message}
           </Text>
         </View>
@@ -37,7 +37,6 @@ class ErrorBoundary extends React.Component<
 export default function App() {
   const init = useAppStore((s) => s.init);
   const theme = useAppStore((s) => s.theme);
-  const isDark = useAppStore((s) => s.isDark);
   const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
@@ -46,9 +45,9 @@ export default function App() {
   }, [init]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#040615" }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaProvider>
-        <StatusBar barStyle={isDark || !introDone ? "light-content" : "dark-content"} backgroundColor={theme.bg} />
+        <StatusBar barStyle="dark-content" backgroundColor={theme.bg} />
         <ErrorBoundary>
           <Navigation />
         </ErrorBoundary>

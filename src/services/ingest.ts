@@ -5,7 +5,7 @@ import { AiProfile, Course, CoursePlanSection } from "../types";
 import { LlmMessage } from "../llm/types";
 import { chatWithFallback } from "../llm/router";
 import { fillPrompt } from "../prompts/defaults";
-import { addChunk, addPage, countChunks, createCourse, updateCourse, listPages, getCourse } from "./courses";
+import { addChunk, addPage, assignChunksToSections, countChunks, createCourse, updateCourse, listPages, getCourse } from "./courses";
 import {
   assertSize,
   chunkText,
@@ -336,6 +336,7 @@ async function ingestPdfChunked(
   let usedVision = false;
   let pageCount = 0;
   let chunkCount = 0;
+  let firstError = "";
 
   for (let ci = 0; ci < chunks.length; ci++) {
     const c = chunks[ci];
@@ -364,12 +365,17 @@ async function ingestPdfChunked(
       chunkCount += await countChunks(res.course.id);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      if (!firstError && msg.trim()) firstError = msg;
       onProgress(`Troncon ${ci + 1}/${chunks.length} ignore : ${msg}`, start);
     }
   }
 
   if (!courses.length) {
-    throw new Error("Aucun troncon n'a pu etre traite. Verifie le PDF ou les profils IA.");
+    // On remonte la cause reelle du premier echec au lieu d'un message generique.
+    const detail = firstError ? ` Cause : ${firstError}` : "";
+    throw new Error(
+      `Aucun troncon n'a pu etre traite.${detail} Verifie le PDF ou les profils IA.`
+    );
   }
   onProgress("Termine", 1);
   return { course: courses[0], courses, pageCount, usedVision, chunkCount };
@@ -500,6 +506,7 @@ async function analyzeAndUpdate(
         identityJson: JSON.stringify(identity),
         planJson: JSON.stringify(plan),
       });
+      await assignChunksToSections(course.id, plan);
       return {
         ...course,
         title,
@@ -514,6 +521,7 @@ async function analyzeAndUpdate(
   }
   const planJson = JSON.stringify(fallbackPlan(Math.max(1, pages.length)));
   await updateCourse(course.id, { planJson });
+  await assignChunksToSections(course.id, fallbackPlan(Math.max(1, pages.length)));
   return { ...course, planJson };
 }
 

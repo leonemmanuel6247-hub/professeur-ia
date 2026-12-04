@@ -1,13 +1,29 @@
 import * as SQLite from "expo-sqlite";
+import { Platform } from "react-native";
+
+const isWeb = Platform.OS === "web";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+async function tryPragma(db: SQLite.SQLiteDatabase, statement: string) {
+  try {
+    await db.execAsync(statement);
+  } catch {
+    // Some pragmas (e.g. WAL) are unsupported by the web backend and must not
+    // prevent the database from opening.
+  }
+}
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = SQLite.openDatabaseAsync("professeur-ia.db")
       .then(async (db) => {
-        await db.execAsync("PRAGMA journal_mode = WAL;");
-        await db.execAsync("PRAGMA foreign_keys = ON;");
+        // WAL is not available with the wa-sqlite web backend and can raise a
+        // generic "Error code 1" there; the native backends keep using it.
+        if (!isWeb) {
+          await tryPragma(db, "PRAGMA journal_mode = WAL;");
+        }
+        await tryPragma(db, "PRAGMA foreign_keys = ON;");
         await migrate(db);
         return db;
       })

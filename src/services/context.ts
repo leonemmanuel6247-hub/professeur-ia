@@ -1,7 +1,7 @@
 import { Course, CourseIdentity } from "../types";
 import { estimateTokens } from "../llm/types";
 import { LlmMessage } from "../llm/types";
-import { parseIdentity, searchChunks } from "./courses";
+import { parseIdentity, searchChunks, searchChunksForSection } from "./courses";
 import { listMastery } from "./courses";
 
 export async function buildProfessorMessages(opts: {
@@ -12,6 +12,7 @@ export async function buildProfessorMessages(opts: {
   maxContext: number;
   horsCours: boolean;
   extraInstruction?: string;
+  sectionId?: string;
 }): Promise<LlmMessage[]> {
   const identity: CourseIdentity = parseIdentity(opts.course.identityJson);
   const identityEmpty =
@@ -26,7 +27,11 @@ export async function buildProfessorMessages(opts: {
   const kMax = 5;
   let k = kMax;
   const query = opts.userText || identity.summary || opts.course.title;
-  let chunks = await searchChunks(opts.course.id, query, k);
+  // Le contexte est limite a la section active : l'IA ne recoit que les extraits
+  // de la section en cours, pas tout le tronçon de pages 1-10.
+  let chunks = opts.sectionId
+    ? await searchChunksForSection(opts.course.id, opts.sectionId, query, k)
+    : await searchChunks(opts.course.id, query, k);
   let passages = chunks.map((c, i) => `[extrait ${i + 1}]\n${c.text}`).join("\n\n");
   if (!passages) {
     passages =

@@ -15,15 +15,16 @@ import { go } from "../nav";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import * as Clipboard from "expo-clipboard";
+import { Ionicons } from "@expo/vector-icons";
 import { useAppStore } from "../store/useAppStore";
-import { Btn, Chip, Screen, ProgressBar } from "../components/ui";
+import { Btn, Card, Chip, Overline, Screen, ProgressBar, useResponsive } from "../components/ui";
+import { radius } from "../theme";
 import { DiamondLogo } from "../components/DiamondLogo";
-import { MarkdownView } from "../components/MarkdownView";
-import { KatexBubble } from "../components/KatexBubble";
-import { ExperienceWeb } from "../components/ExperienceWeb";
+import { MessageBubble } from "../components/MessageBubble";
 import type { RootStackParamList } from "../nav-types";
 import { ChatMessage, Course, SchemaSpec } from "../types";
 import { countChunks, getCourse, parsePlan, saveExperience, saveLesson, updateCourse, listLessons, ensureFreeChatCourse, isFreeChatCourse } from "../services/courses";
+import { recordResult } from "../services/mastery";
 import { ingestIntoCourse } from "../services/ingest";
 import {
   addMessage,
@@ -31,7 +32,7 @@ import {
   listConversations,
   listMessages,
 } from "../services/conversations";
-import { buildProfessorMessages, extractSchemaBlocks, stripFinishMarker, stripSchemaFromText } from "../services/context";
+import { buildProfessorMessages, extractSchemaBlocks, stripFinishMarker } from "../services/context";
 import { chatUntilFinished } from "../llm/router";
 import { orderedForRole } from "../services/providers";
 import { uid, logError } from "../db/database";
@@ -45,6 +46,7 @@ const ACTIONS = ["Plus simple", "Plus detaille", "Un autre exemple", "Pourquoi ?
 export function ChatScreen() {
   const theme = useAppStore((s) => s.theme);
   const scale = useAppStore((s) => s.settings.fontScale);
+  const { contentWidth } = useResponsive();
   const settings = useAppStore((s) => s.settings);
   const profiles = useAppStore((s) => s.profiles);
   const storeCourseId = useAppStore((s) => s.activeCourseId);
@@ -210,6 +212,7 @@ export function ChatScreen() {
         maxContext: Math.max(4096, activeProfile?.maxContext || 128000),
         horsCours: settings.horsCoursEnabled,
         extraInstruction: mergedExtra,
+        sectionId: params.sectionId,
       });
       if (attachment) {
         const b64 = await readAsBase64(attachment.uri);
@@ -292,6 +295,13 @@ export function ChatScreen() {
           content: finalText,
           status: "seen",
         });
+        const section = findSection(parsePlan(course.planJson), params.sectionId);
+        const notionTitle = (section?.title || params.sectionId).trim();
+        if (notionTitle) {
+          // La notion expliquee est memorisee dans le suivi de maitrise,
+          // pas seulement les schemas.
+          await recordResult(course.id, notionTitle, true);
+        }
         const lessons = await listLessons(course.id);
         const planLen = Math.max(1, flattenCount(parsePlan(course.planJson)));
         await updateCourse(course.id, { progress: Math.min(1, lessons.length / planLen) });
@@ -408,18 +418,55 @@ export function ChatScreen() {
     return (
       <Screen>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 28 }}>
-          <DiamondLogo size={128} />
-          <Text style={{ color: theme.text, fontSize: 24, fontWeight: "800", letterSpacing: -0.5, marginTop: 24, textAlign: "center" }}>
+          <DiamondLogo size={132} />
+          <View style={{ height: 28 }} />
+          <Overline>Assistant scientifique</Overline>
+          <Text
+            style={{
+              color: theme.text,
+              fontSize: 30,
+              fontWeight: "800",
+              letterSpacing: -1,
+              marginTop: 8,
+              textAlign: "center",
+            }}
+          >
             Professeur IA
           </Text>
-          <Text style={{ color: theme.textMuted, fontSize: 14, marginTop: 10, textAlign: "center", lineHeight: 21 }}>
-            Choisis un cours, importe un PDF, ou continue sans cours — tu pourras joindre ton PDF directement dans la conversation.
+          <Text
+            style={{
+              color: theme.textMuted,
+              fontSize: 15,
+              marginTop: 12,
+              textAlign: "center",
+              lineHeight: 23,
+              maxWidth: 360,
+            }}
+          >
+            Choisis un cours, importe un PDF, ou continue sans cours — tu pourras joindre ton PDF directement dans la
+            conversation.
           </Text>
-          <View style={{ flexDirection: "row", gap: 10, marginTop: 28 }}>
-            <Btn title="Mes cours" variant="ghost" onPress={() => go(nav, "Library")} />
-            <Btn title="+ Importer" onPress={() => go(nav, "Import")} />
+          <View style={{ flexDirection: "row", gap: 12, marginTop: 32 }}>
+            <Btn title="Mes cours" variant="ghost" icon={<Ionicons name="library-outline" size={18} color={theme.primary} />} onPress={() => go(nav, "Library")} />
+            <Btn title="Importer" icon={<Ionicons name="add-circle-outline" size={18} color={theme.onPrimary} />} onPress={() => go(nav, "Import")} />
           </View>
-          <Btn title="Continuer sans PDF" variant="accent" onPress={continueWithoutCourse} style={{ marginTop: 14, minWidth: 260 }} />
+          <Btn
+            title="Continuer sans PDF"
+            variant="accent"
+            icon={<Ionicons name="chatbubbles-outline" size={18} color={theme.onPrimary} />}
+            onPress={continueWithoutCourse}
+            style={{ marginTop: 14, minWidth: 260 }}
+          />
+          <Card style={{ width: "100%", maxWidth: 360, marginTop: 28, padding: 16 }}>
+            <Text style={{ color: theme.primary, fontSize: 11, fontWeight: "800", letterSpacing: 1.2, textTransform: "uppercase" }}>
+              Bien demarrer
+            </Text>
+            <View style={{ marginTop: 10, gap: 8 }}>
+              <OnboardingStep number="1" label="Configure un profil IA" done={profiles.length > 0} />
+              <OnboardingStep number="2" label="Importe un cours ou un PDF" done={false} />
+              <OnboardingStep number="3" label="Apprends avec le professeur" done={false} />
+            </View>
+          </Card>
         </View>
       </Screen>
     );
@@ -457,11 +504,18 @@ export function ChatScreen() {
           data={messages}
           extraData={messages}
           keyExtractor={(m) => m.id}
-          contentContainerStyle={{ padding: 12, paddingBottom: 32 }}
+          style={{ alignSelf: "center", width: "100%" }}
+          contentContainerStyle={{
+            padding: 12,
+            paddingBottom: 32,
+            width: "100%",
+            alignSelf: "center",
+            maxWidth: contentWidth + 24,
+          }}
           keyboardShouldPersistTaps="handled"
           removeClippedSubviews={false}
           renderItem={({ item }) => (
-            <Bubble
+            <MessageBubble
               msg={item}
               streaming={streaming && item.id === messages[messages.length - 1]?.id}
               onCopy={() => {
@@ -473,19 +527,23 @@ export function ChatScreen() {
         {ingesting ? (
           <View
             style={{
-              marginHorizontal: 10,
-              marginTop: 6,
-              padding: 12,
-              borderRadius: 12,
+              marginHorizontal: 12,
+              marginTop: 8,
+              padding: 14,
+              borderRadius: radius.md,
               borderWidth: 1,
               borderColor: theme.border,
               backgroundColor: theme.surface,
-              gap: 6,
+              gap: 8,
             }}
           >
-            <Text style={{ color: theme.text, fontWeight: "700", fontSize: 13 }}>{ingesting.step}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: theme.text, fontWeight: "700", fontSize: 13 }}>{ingesting.step}</Text>
+              <Text style={{ color: theme.primary, fontSize: 12, fontWeight: "800" }}>
+                {Math.round(ingesting.ratio * 100)} %
+              </Text>
+            </View>
             <ProgressBar value={ingesting.ratio} />
-            <Text style={{ color: theme.textMuted, fontSize: 11 }}>{Math.round(ingesting.ratio * 100)} %</Text>
           </View>
         ) : null}
         {course && isFreeChatCourse(course) && messages.length === 0 ? (
@@ -493,17 +551,17 @@ export function ChatScreen() {
             style={{
               marginHorizontal: 12,
               marginTop: 12,
-              padding: 14,
-              borderRadius: 14,
-              borderWidth: 1,
+              padding: 16,
+              borderRadius: radius.lg,
+              borderWidth: 1.5,
               borderStyle: "dashed",
-              borderColor: theme.border,
-              backgroundColor: theme.surface,
+              borderColor: theme.primarySoft,
+              backgroundColor: theme.primarySurface,
               gap: 6,
             }}
           >
-            <Text style={{ color: theme.text, fontWeight: "700" }}>Discussion libre</Text>
-            <Text style={{ color: theme.textMuted, lineHeight: 19 }}>
+            <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 14 }}>Discussion libre</Text>
+            <Text style={{ color: theme.textMuted, lineHeight: 20 }}>
               Joins ton PDF avec le bouton « PDF » (ou photographie une page) : il sera lu exactement comme un
               import normal — fiche d'identite, plan, lecons. Ensuite, tout fonctionne pareil.
             </Text>
@@ -595,133 +653,24 @@ export function ChatScreen() {
   );
 }
 
-function Bubble({
-  msg,
-  onCopy,
-  streaming,
-}: {
-  msg: ChatMessage;
-  onCopy: () => void;
-  streaming?: boolean;
-}) {
+function OnboardingStep({ number, label, done }: { number: string; label: string; done: boolean }) {
   const theme = useAppStore((s) => s.theme);
-  const mine = msg.role === "user";
-  const [schemaOpen, setSchemaOpen] = React.useState(true);
-  const [schemaHidden, setSchemaHidden] = React.useState(false);
-  const schema = React.useMemo(() => {
-    if (mine) return null;
-    const blocks = extractSchemaBlocks(msg.content || "");
-    return blocks.html;
-  }, [msg.content, mine]);
-  const textContent = React.useMemo(() => {
-    if (mine) return msg.content || "";
-    // stripSchemaFromText retire aussi le marqueur <FIN> (et un marqueur partiel
-    // en cours de reception) avant l'affichage, le streaming comme le final.
-    return stripSchemaFromText(msg.content || "");
-  }, [msg.content, mine]);
   return (
-    <Pressable
-      onLongPress={onCopy}
-      style={{
-        alignSelf: mine ? "flex-end" : "flex-start",
-        backgroundColor: mine ? theme.bubbleUser : theme.bubbleAi,
-        padding: 14,
-        borderRadius: 16,
-        marginVertical: 10,
-        maxWidth: "94%",
-        width: mine ? undefined : "94%",
-        borderWidth: mine ? 0 : 1,
-        borderColor: theme.border,
-      }}
-    >
-      {mine ? (
-        <Text style={{ color: "#fff", fontSize: 15 }}>{msg.content}</Text>
-      ) : (
-        <>
-          {textContent ? (
-            // Pendant le streaming : rendu natif leger (le WebView serait
-            // recharge a chaque repaint). Une fois la reponse close : bulle
-            // KaTeX, qui rend reellement les formules mathematiques.
-            streaming ? (
-              <MarkdownView content={textContent} />
-            ) : (
-              <KatexBubble content={textContent} />
-            )
-          ) : null}
-          {schema && !schemaHidden ? (
-            <View style={{ marginTop: 12 }}>
-              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                <Pressable
-                  onPress={() => setSchemaOpen((v) => !v)}
-                  style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    borderWidth: 1,
-                    borderColor: theme.primary,
-                    borderRadius: 12,
-                    paddingVertical: 10,
-                    paddingHorizontal: 12,
-                    backgroundColor: theme.surface,
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: theme.primary,
-                      fontSize: 13,
-                      fontWeight: "700",
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    {schemaOpen ? "Masquer le schema" : "Afficher le schema"}
-                  </Text>
-                  <Text style={{ color: theme.primary, fontSize: 14, fontWeight: "700" }}>
-                    {schemaOpen ? "\u25B2" : "\u25BC"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setSchemaOpen(false);
-                    setSchemaHidden(true);
-                  }}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: theme.danger || theme.border,
-                    borderRadius: 12,
-                    paddingVertical: 10,
-                    paddingHorizontal: 12,
-                    backgroundColor: theme.surface,
-                  }}
-                >
-                  <Text style={{ color: theme.text, fontSize: 13, fontWeight: "700" }}>Fermer</Text>
-                </Pressable>
-              </View>
-              {schemaOpen ? (
-                <View
-                  style={{
-                    height: 520,
-                    marginTop: 8,
-                    borderRadius: 14,
-                    overflow: "hidden",
-                    borderWidth: 1,
-                    borderColor: theme.primary,
-                    backgroundColor: theme.bg,
-                    shadowColor: theme.primary,
-                    shadowOpacity: 0.35,
-                    shadowRadius: 12,
-                    shadowOffset: { width: 0, height: 0 },
-                    elevation: 6,
-                  }}
-                >
-                  <ExperienceWeb html={schema} spec={null} />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-        </>
-      )}
-    </Pressable>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 12,
+          backgroundColor: done ? theme.successSurface : theme.primarySurface,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ color: done ? theme.success : theme.primary, fontWeight: "800", fontSize: 12 }}>{done ? "✓" : number}</Text>
+      </View>
+      <Text style={{ color: done ? theme.textMuted : theme.text, fontSize: 13.5, fontWeight: done ? "500" : "600" }}>{label}</Text>
+    </View>
   );
 }
 

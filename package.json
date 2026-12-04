@@ -1,12 +1,15 @@
 {
   "name": "professeur-ia",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "web": "expo start --web",
     "lint": "tsc --noEmit",
+    "test:prompts": "tsx tests/prompts.contract.ts",
+    "test:context": "tsx tests/context.contract.ts",
+    "test:pdf": "tsx tests/pdf-text.contract.ts",
     "prebuild": "expo prebuild --platform android --non-interactive"
   },
   "dependencies": {
@@ -29,14 +32,15 @@
     "expo-splash-screen": "~0.30.8",
     "expo-sqlite": "~15.2.10",
     "expo-status-bar": "~2.2.3",
+    "fflate": "^0.8.3",
     "katex": "^0.16.11",
     "pdf-lib": "^1.17.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-native": "0.79.2",
+    "react-native": "0.79.6",
     "react-native-gesture-handler": "~2.24.0",
     "react-native-safe-area-context": "5.4.0",
-    "react-native-screens": "~4.10.0",
+    "react-native-screens": "~4.11.1",
     "react-native-svg": "15.11.2",
     "react-native-web": "^0.20.0",
     "react-native-webview": "13.13.5",
@@ -46,7 +50,11 @@
     "@babel/core": "^7.26.0",
     "@types/katex": "^0.16.8",
     "@types/react": "~19.0.10",
+    "tsx": "^4.19.3",
     "typescript": "~5.8.3"
+  },
+  "overrides": {
+    "tslib": "^2.8.1"
   },
   "private": true
 }

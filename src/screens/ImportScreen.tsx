@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
-import { Btn, Card, H2, P, ProgressBar, Screen } from "../components/ui";
+import { Banner, Btn, Card, H1, H2, Overline, P, ProgressBar, Screen, ScreenScroll, SectionHeader } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import { ingestFromCamera, ingestFromLibrary, ingestPickedFiles } from "../services/ingest";
 import { orderedForRole } from "../services/providers";
 import type { RootStackParamList } from "../nav-types";
 import { spacing } from "../theme";
 import { logError } from "../db/database";
+import { Ionicons } from "@expo/vector-icons";
 
 export function ImportScreen() {
   const theme = useAppStore((s) => s.theme);
@@ -66,11 +67,21 @@ export function ImportScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: 12 }}>
-        <P muted>PDF, images, ou photo d'une page. Limite 40 Mo. Le fichier reste sur le telephone.</P>
-        <Btn title="Choisir un PDF ou des images" onPress={() => run(ingestPickedFiles)} loading={busy} disabled={busy} />
-        <Btn title="Photographer une page" variant="accent" onPress={() => run(ingestFromCamera)} disabled={busy} />
-        <Btn title="Galerie photos" variant="ghost" onPress={() => run(ingestFromLibrary)} disabled={busy} />
+      <ScreenScroll>
+        <View>
+          <Overline>Ajouter une source</Overline>
+          <View style={{ height: 8 }} />
+          <H1>Importer un cours</H1>
+          <P muted>PDF, images ou photo d'une page. Limite 40 Mo. Le fichier reste sur le telephone.</P>
+        </View>
+        <Card>
+          <H2>Choisir un format</H2>
+          <View style={{ gap: 10, marginTop: 12 }}>
+            <Btn title="Choisir un PDF ou des images" icon={<Ionicons name="document-attach-outline" size={19} color={theme.onPrimary} />} onPress={() => run(ingestPickedFiles)} loading={busy} disabled={busy} />
+            <Btn title="Photographier une page" variant="accent" icon={<Ionicons name="camera-outline" size={19} color={theme.onPrimary} />} onPress={() => run(ingestFromCamera)} disabled={busy} />
+            <Btn title="Ouvrir la galerie" variant="ghost" icon={<Ionicons name="images-outline" size={19} color={theme.primary} />} onPress={() => run(ingestFromLibrary)} disabled={busy} />
+          </View>
+        </Card>
         {busy ? (
           <Card>
             <H2>{step || "Traitement..."}</H2>
@@ -82,17 +93,16 @@ export function ImportScreen() {
         ) : null}
         {error ? (
           <Card>
-            <H2>Import impossible</H2>
-            <Text style={{ color: theme.danger, marginTop: 6 }}>{error}</Text>
+            <Banner tone="danger" title="Import impossible" message={error} />
             <Btn title="Ouvrir Profils IA" variant="ghost" onPress={() => nav.navigate("Profiles")} style={{ marginTop: 10 }} />
           </Card>
         ) : null}
         {done ? (
           <Card>
-            <H2>Import termine</H2>
-            <Text style={{ color: theme.success, marginTop: 6 }}>{done}</Text>
+            <Banner tone="success" title="Import termine" message={done} />
           </Card>
         ) : null}
+        <SectionHeader title="Comment ca marche" />
         <Card>
           <H2>Pipeline</H2>
           <P muted>
@@ -102,7 +112,7 @@ export function ImportScreen() {
             4. Fiche d'identite + plan a valider
           </P>
         </Card>
-      </ScrollView>
+      </ScreenScroll>
     </Screen>
   );
 }

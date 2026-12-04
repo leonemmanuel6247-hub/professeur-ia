@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { Appearance } from "react-native";
 import { AiProfile, AppSettings, Course, ExperienceRow } from "../types";
 import { colors, ThemeColors } from "../theme";
 import { loadSettings, saveSettings } from "../services/settings";
@@ -29,16 +28,14 @@ interface AppState {
   setMenuOpen: (v: boolean) => void;
 }
 
-function resolveTheme(mode: AppSettings["theme"]): { isDark: boolean; theme: ThemeColors } {
-  const sys = Appearance.getColorScheme() === "dark";
-  const isDark = mode === "system" ? sys : mode === "dark";
-  return { isDark, theme: isDark ? colors.dark : colors.light };
+function resolveTheme(): { isDark: boolean; theme: ThemeColors } {
+  return { isDark: false, theme: colors.light };
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
   ready: false,
   settings: {
-    theme: "dark",
+    theme: "light",
     fontScale: 1,
     horsCoursEnabled: true,
     prompts: {},
@@ -46,8 +43,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     documentsProviderId: "",
     schemasProviderId: "",
   },
-  theme: colors.dark,
-  isDark: true,
+  theme: colors.light,
+  isDark: false,
   courses: [],
   profiles: [],
   activeCourseId: null,
@@ -59,12 +56,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await getDb();
       const settings = await loadSettings();
-      const { isDark, theme } = resolveTheme(settings.theme);
+      const { isDark, theme } = resolveTheme();
       const [courses, profiles] = await Promise.all([listCourses(), listProfiles()]);
       set({ ready: true, settings, isDark, theme, courses, profiles });
     } catch (e) {
       console.warn("init failed", e);
-      const { isDark, theme } = resolveTheme("dark");
+      const { isDark, theme } = resolveTheme();
       set({ ready: true, isDark, theme });
     }
   },
@@ -82,7 +79,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (e) {
       console.warn("saveSettings failed", e);
     }
-    const { isDark, theme } = resolveTheme(s.theme);
+    const { isDark, theme } = resolveTheme();
     set({ settings: s, isDark, theme });
   },
   setActiveCourse: (id) => set({ activeCourseId: id }),

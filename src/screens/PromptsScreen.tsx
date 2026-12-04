@@ -1,6 +1,6 @@
 import React from "react";
 import { Alert, ScrollView } from "react-native";
-import { Btn, Card, Field, H1, H2, Screen } from "../components/ui";
+import { Btn, Card, Field, H1, H2, Overline, P, Screen } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import { DEFAULT_PROMPTS } from "../prompts/defaults";
 import { spacing } from "../theme";
@@ -20,8 +20,29 @@ export function PromptsScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: 12, paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: 12, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        <Overline>Personnalisation avancee</Overline>
         <H1>Prompts</H1>
+        <Card>
+          <H2>Instructions du professeur</H2>
+          <P muted>
+            Ces instructions guident l'IA. Les valeurs par defaut privilegient des demonstrations explicites, des controles de resultat et des exercices non repetitifs.
+          </P>
+          <Btn
+            title="Appliquer les prompts pedagogiques"
+            onPress={() =>
+              Alert.alert(
+                "Appliquer les prompts",
+                "Cela remplacera les prompts actuellement enregistres par les nouveaux modeles pedagogiques.",
+                [
+                  { text: "Annuler", style: "cancel" },
+                  { text: "Appliquer", onPress: () => setSettings({ ...settings, prompts: { ...DEFAULT_PROMPTS } }) },
+                ]
+              )
+            }
+            style={{ marginTop: 12 }}
+          />
+        </Card>
         {Object.keys(LABELS).map((k) => (
           <Card key={k}>
             <H2>{LABELS[k]}</H2>

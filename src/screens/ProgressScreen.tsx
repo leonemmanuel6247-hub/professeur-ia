@@ -1,7 +1,19 @@
 import React, { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { Card, Empty, H1, H2, P, ProgressBar, Screen } from "../components/ui";
+import {
+  Card,
+  Empty,
+  H1,
+  H2,
+  Overline,
+  P,
+  ProgressBar,
+  Screen,
+  ScreenScroll,
+  SectionHeader,
+  StatTile,
+} from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import { listMastery } from "../services/courses";
 import { dueToday, fragile } from "../services/mastery";
@@ -22,43 +34,73 @@ export function ProgressScreen() {
   const due = dueToday(rows);
   const weak = fragile(rows);
   const streak = studyStreak(rows);
+  const avg = rows.length ? rows.reduce((a, r) => a + r.score, 0) / rows.length : 0;
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.lg, gap: 12, paddingBottom: 40 }}>
-        <H1>Progres</H1>
+      <ScreenScroll>
+        <View style={{ marginBottom: spacing.xs }}>
+          <Overline>Tableau de bord</Overline>
+          <View style={{ height: 8 }} />
+          <H1>Progres</H1>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <StatTile value={streak} label="Serie (jours)" tone="accent" />
+          <StatTile value={`${Math.round(avg * 100)}%`} label="Maitrise moy." tone="success" />
+          <StatTile value={due.length} label="A reviser" tone="primary" />
+        </View>
+
         <Card>
-          <H2>Serie d'etude</H2>
-          <P>{streak} jour(s) avec au moins une notion revue.</P>
-        </Card>
-        <H2>Par cours</H2>
-        {courses.length === 0 ? <Empty title="Pas encore de cours" /> : null}
-        {courses.map((c) => (
-          <Card key={c.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: theme.text, fontWeight: "700" }}>{c.title}</Text>
-            <View style={{ marginTop: 8 }}>
-              <ProgressBar value={c.progress} />
+          <H2>Cours suivis</H2>
+          <View style={{ height: 8 }} />
+          {courses.length === 0 ? <P muted>Aucun cours pour l'instant.</P> : null}
+          {courses.map((c, i) => (
+            <View key={c.id} style={{ marginTop: i === 0 ? 0 : 12 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ color: theme.text, fontWeight: "600", flex: 1, paddingRight: 8 }} numberOfLines={1}>
+                  {c.title}
+                </Text>
+                <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>
+                  {Math.round(c.progress * 100)} %
+                </Text>
+              </View>
+              <View style={{ marginTop: 8 }}>
+                <ProgressBar value={c.progress} tone={c.progress >= 1 ? "success" : "primary"} />
+              </View>
             </View>
-            <P muted>{Math.round(c.progress * 100)} %</P>
-          </Card>
-        ))}
-        <H2>A reviser aujourd'hui</H2>
-        {due.length === 0 ? <P muted>Rien de prevu. Bravo.</P> : null}
-        {due.map((m) => (
-          <Card key={m.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: theme.text }}>{m.notion}</Text>
-            <P muted>maitrise {(m.score * 100).toFixed(0)} %</P>
-            <ProgressBar value={m.score} />
-          </Card>
-        ))}
-        <H2>Notions fragiles</H2>
-        {weak.map((m) => (
-          <Card key={m.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: theme.text }}>{m.notion}</Text>
-            <ProgressBar value={m.score} />
-          </Card>
-        ))}
-      </ScrollView>
+          ))}
+        </Card>
+
+        <SectionHeader title="A reviser aujourd'hui" />
+        {due.length === 0 ? (
+          <Empty title="Rien de prevu" subtitle="Tout est a jour. Bravo." />
+        ) : (
+          due.map((m) => (
+            <Card key={m.id} style={{ marginBottom: 8 }}>
+              <Text style={{ color: theme.text, fontWeight: "600" }}>{m.notion}</Text>
+              <View style={{ marginTop: 10 }}>
+                <ProgressBar value={m.score} />
+              </View>
+              <P muted>maitrise {(m.score * 100).toFixed(0)} %</P>
+            </Card>
+          ))
+        )}
+
+        {weak.length > 0 ? (
+          <>
+            <SectionHeader title="Notions fragiles" />
+            {weak.map((m) => (
+              <Card key={m.id} style={{ marginBottom: 8 }}>
+                <Text style={{ color: theme.text, fontWeight: "600" }}>{m.notion}</Text>
+                <View style={{ marginTop: 10 }}>
+                  <ProgressBar value={m.score} tone="primary" />
+                </View>
+              </Card>
+            ))}
+          </>
+        ) : null}
+      </ScreenScroll>
     </Screen>
   );
 }

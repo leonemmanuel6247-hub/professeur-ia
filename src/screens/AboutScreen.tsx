@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ScrollView, Text } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import Constants from "expo-constants";
-import { Btn, Card, H1, H2, P, Screen } from "../components/ui";
+import { Badge, Btn, Card, H1, H2, Overline, P, Screen, SectionHeader } from "../components/ui";
 import { getErrorLog } from "../db/database";
 import { exportErrorLogText } from "../services/backup";
 import { spacing } from "../theme";
@@ -17,13 +17,23 @@ export function AboutScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: 12, paddingBottom: 40 }}>
-        <H1>Professeur IA</H1>
-        <P>Version {version} — professeur scientifique hors-ligne autant que possible.</P>
-        <P muted>
-          Tes documents restent sur l'appareil. Les extraits necessaires partent uniquement vers le
-          fournisseur IA que tu as choisi. Aucune telemetrie.
-        </P>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: 12, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <View>
+            <Overline>Professeur IA</Overline>
+            <View style={{ height: 8 }} />
+            <H1>A propos</H1>
+          </View>
+          <Badge label={`v${version}`} tone="accent" />
+        </View>
+        <Card>
+          <H2>Un professeur scientifique personnel</H2>
+          <P>Une application locale pour comprendre, s'entrainer et progresser a partir de tes propres cours.</P>
+          <P muted>
+            Tes documents restent sur l'appareil. Les extraits necessaires partent uniquement vers le fournisseur IA que tu as choisi. Aucune telemetrie.
+          </P>
+        </Card>
+        <SectionHeader title="Diagnostic" />
         <Card>
           <H2>Journal d'erreurs (sans cles)</H2>
           {logs.length === 0 ? <P muted>Aucune erreur enregistree.</P> : null}

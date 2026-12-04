@@ -165,36 +165,7 @@ export async function splitPdfIntoChunks(
   return out;
 }
 
-export function extractPdfTextHeuristic(base64: string): string {
-  try {
-    const raw = base64ToBinary(base64);
-    if (!raw) return "";
-    const chunks: string[] = [];
-    const re = /\((?:\\.|[^\\)]){2,}\)|<([0-9A-Fa-f\s]{8,})>/g;
-    let m: RegExpExecArray | null;
-    const limit = Math.min(raw.length, 8_000_000);
-    while ((m = re.exec(raw)) && m.index < limit) {
-      let inner: string;
-      if (m[1] !== undefined) {
-        const hex = m[1].replace(/\s/g, "");
-        if (hex.length % 2 !== 0) continue;
-        let dec = "";
-        for (let i = 0; i < hex.length; i += 2) {
-          const code = parseInt(hex.slice(i, i + 2), 16);
-          if (code >= 32 || code === 10) dec += String.fromCharCode(code);
-        }
-        inner = dec;
-      } else {
-        inner = m[0].slice(1, -1).replace(/\\n/g, "\n").replace(/\\t/g, " ").replace(/\\([()\\])/g, "$1");
-      }
-      if (/[\p{L}]{2,}/u.test(inner)) chunks.push(inner);
-      if (chunks.length > 1500) break;
-    }
-    return chunks.join(" ").replace(/\s+/g, " ").trim();
-  } catch {
-    return "";
-  }
-}
+export { extractPdfTextHeuristic } from "./pdf-text";
 
 export function splitIntoPages(text: string): string[] {
   if (!text.trim()) return [];

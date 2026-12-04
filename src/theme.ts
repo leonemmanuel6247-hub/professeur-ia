@@ -4,22 +4,32 @@ export const colors = {
     bgDeep: "#E8EEFF",
     surface: "#FFFFFF",
     surfaceAlt: "#EEF3FF",
+    surfaceMuted: "#F7F9FF",
     surfaceGlass: "rgba(255,255,255,0.75)",
     text: "#0A1026",
     textMuted: "#5A678F",
+    textFaint: "#8A94B8",
+    onPrimary: "#FFFFFF",
     primary: "#4F46FF",
     primarySoft: "#7C6BFF",
     primaryDeep: "#2E22D6",
+    primarySurface: "#EEECFF",
     accent: "#00B8E6",
     accentSoft: "#5CD6FF",
+    accentSurface: "#E4F8FF",
     violet: "#A23DFF",
     magenta: "#FF3DDA",
     lime: "#22D37A",
     success: "#00C776",
+    successSurface: "#E2FBF0",
     danger: "#FF3B6B",
+    dangerSurface: "#FFE9EF",
     warning: "#F5A800",
+    warningSurface: "#FFF6E0",
     horsCours: "#C2410C",
     horsCoursBg: "#FFEEDD",
+    codeBg: "#F0F2FB",
+    latexText: "#1A6B80",
     border: "#DCE3FB",
     borderStrong: "#B4C2F2",
     tab: "#FFFFFF",
@@ -38,22 +48,32 @@ export const colors = {
     bgDeep: "#040615",
     surface: "#101638",
     surfaceAlt: "#1A2350",
+    surfaceMuted: "#141B44",
     surfaceGlass: "rgba(26,35,80,0.66)",
     text: "#F4F6FF",
     textMuted: "#9AA6DA",
+    textFaint: "#6E7BB0",
+    onPrimary: "#FFFFFF",
     primary: "#7A72FF",
     primarySoft: "#A79DFF",
     primaryDeep: "#5A50FF",
+    primarySurface: "#1C1B4A",
     accent: "#2EE9FF",
     accentSoft: "#8AF5FF",
+    accentSurface: "#0D2B3A",
     violet: "#C77BFF",
     magenta: "#FF62DE",
     lime: "#5CFFA6",
     success: "#2CFFB0",
+    successSurface: "#0C2E24",
     danger: "#FF5C86",
+    dangerSurface: "#2E0F1B",
     warning: "#FFCE45",
+    warningSurface: "#2A2210",
     horsCours: "#FFCE45",
     horsCoursBg: "#2A2210",
+    codeBg: "#171E44",
+    latexText: "#8AF5FF",
     border: "#27305F",
     borderStrong: "#3E4A8C",
     tab: "#0A0E28",
@@ -78,36 +98,68 @@ export const spacing = {
   lg: 16,
   xl: 24,
   xxl: 32,
-};
+} as const;
 
 export const radius = {
+  xs: 8,
   sm: 10,
   md: 14,
   lg: 20,
   xl: 28,
   full: 999,
-};
+} as const;
 
-export const fonts = {
-  regular: "System",
-  medium: "System",
-  bold: "System",
-};
+/**
+ * Echelle typographique. `size` est la taille de base ; les composants la
+ * multiplient par le facteur de police utilisateur (settings.fontScale).
+ */
+export const typography = {
+  display: { size: 34, weight: "800", letterSpacing: -1, lineHeight: 40 },
+  h1: { size: 27, weight: "800", letterSpacing: -0.8, lineHeight: 33 },
+  h2: { size: 19, weight: "700", letterSpacing: -0.3, lineHeight: 25 },
+  h3: { size: 16, weight: "700", letterSpacing: -0.2, lineHeight: 22 },
+  body: { size: 15, weight: "400", letterSpacing: 0, lineHeight: 23 },
+  bodyStrong: { size: 15, weight: "600", letterSpacing: 0, lineHeight: 23 },
+  small: { size: 13, weight: "400", letterSpacing: 0.1, lineHeight: 19 },
+  caption: { size: 12, weight: "500", letterSpacing: 0.2, lineHeight: 16 },
+  overline: { size: 11, weight: "800", letterSpacing: 1.4, lineHeight: 14 },
+} as const;
 
 export const shadow = {
   soft: {
-    shadowColor: "#140E3A",
+    shadowColor: "#1B2150",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
-    elevation: 6,
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 4,
+  },
+  card: {
+    shadowColor: "#1B2150",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 3,
   },
   glow: {
     shadowColor: "#4F46FF",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.55,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.32,
     shadowRadius: 20,
-    elevation: 12,
+    elevation: 10,
+  },
+  glowAccent: {
+    shadowColor: "#00B8E6",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  glowDanger: {
+    shadowColor: "#FF3B6B",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
+    elevation: 10,
   },
   neon: {
     shadowColor: "#00F0FF",
@@ -116,4 +168,13 @@ export const shadow = {
     shadowRadius: 16,
     elevation: 12,
   },
-};
+} as const;
+
+export const layout = {
+  screenPadding: spacing.lg,
+  contentMaxWidth: 720,
+  wideMaxWidth: 1040,
+  tabletBreakpoint: 768,
+  desktopBreakpoint: 1024,
+  hitSlop: { top: 10, bottom: 10, left: 10, right: 10 },
+} as const;
