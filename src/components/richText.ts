@@ -146,9 +146,26 @@ a{pointer-events:none;color:${theme.primary}}
   function measure(){
     try{
       var b=document.body;
-      var h=Math.max(b.scrollHeight,b.offsetHeight,b.getBoundingClientRect().height,
-        document.documentElement.scrollHeight,document.documentElement.getBoundingClientRect().height);
-      return Math.ceil(h);
+      // Mesure fiable = bas reel du dernier enfant. On evite scrollHeight /
+      // getBoundingClientRect du body qui, sur Android WebView, peuvent
+      // renvoyer la hauteur du viewport (=> bulle trop haute, vide en bas).
+      var lastBottom=0;
+      var kids=b.children;
+      for(var i=0;i<kids.length;i++){
+        var r=kids[i].getBoundingClientRect();
+        if(r.height<=0 && r.width<=0) continue;
+        var bottom=r.top+r.height;
+        if(bottom>lastBottom) lastBottom=bottom;
+      }
+      if(lastBottom<=0){
+        lastBottom=Math.max(b.scrollHeight,document.documentElement.scrollHeight);
+      }
+      var bodyTop=b.getBoundingClientRect().top;
+      var h=Math.ceil(lastBottom-bodyTop);
+      // Ajoute uniquement la marge basse reelle du dernier bloc (pas de vide).
+      var style=window.getComputedStyle(b);
+      var padB=parseFloat(style.paddingBottom)||0;
+      return Math.max(0, h+padB);
     }catch(e){ return 0; }
   }
   function measureW(){

@@ -20,11 +20,17 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const html = useMemo(() => buildMessageHtml(content, theme, id), [content, theme, id]);
 
   useEffect(() => {
+    // Reinitialise la hauteur quand le contenu change, pour ne pas conserver un
+    // vide sous le texte si la reponse retrecit.
+    setH(60);
+  }, [content]);
+
+  useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
       const d = ev.data as { __katexH?: number; __katexW?: number; __katexId?: string } | null;
       if (!d || d.__katexId !== id) return;
       const n = d.__katexH;
-      if (typeof n === "number" && n > 20 && n < 100000) setH(n + 6);
+      if (typeof n === "number" && n > 4 && n < 100000) setH(n);
       if (typeof d.__katexW === "number" && d.__katexW > 40) {
         setW(Math.max(120, Math.min(d.__katexW, boundedWidth)));
       }
@@ -40,15 +46,24 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       try {
         const doc = el.contentDocument;
         if (!doc) return;
-        const n = Math.max(
-          doc.body?.scrollHeight || 0,
-          doc.documentElement?.scrollHeight || 0
-        );
-        if (n > 20 && n < 100000) setH(n + 6);
         const body = doc.body;
         if (body) {
-          let cw = 0;
+          let lastBottom = 0;
           const kids = body.children;
+          for (let i = 0; i < kids.length; i += 1) {
+            const r = kids[i].getBoundingClientRect();
+            if (r.height <= 0 && r.width <= 0) continue;
+            const bottom = r.top + r.height;
+            if (bottom > lastBottom) lastBottom = bottom;
+          }
+          if (lastBottom <= 0) {
+            lastBottom = Math.max(body.scrollHeight, doc.documentElement.scrollHeight);
+          }
+          const padB = parseFloat(window.getComputedStyle(body).paddingBottom) || 0;
+          const n = Math.ceil(lastBottom - body.getBoundingClientRect().top + padB);
+          if (n > 4 && n < 100000) setH(n);
+
+          let cw = 0;
           for (let i = 0; i < kids.length; i += 1) {
             const r = kids[i].getBoundingClientRect();
             const right = r.left + r.width;

@@ -20,13 +20,13 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
 
   const applyMeasure = (w: number, h: number) => {
-    if (!Number.isFinite(h) || h <= 20 || h >= 200000) return;
+    if (!Number.isFinite(h) || h <= 4 || h >= 200000) return;
     const nw =
       Number.isFinite(w) && w > 40 ? Math.max(120, Math.min(w, boundedWidth)) : boundedWidth;
     const last = lastRef.current;
     if (Math.abs(nw - last.w) >= 1 || Math.abs(h - last.h) >= 1) {
       lastRef.current = { w: nw, h };
-      setBox({ w: nw, h: h + 8 });
+      setBox({ w: nw, h });
     }
   };
 
@@ -35,13 +35,21 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
     function post(){
       try{
         var b=document.body;
-        var h=Math.max(b.scrollHeight,b.offsetHeight,b.getBoundingClientRect().height,
-          document.documentElement.scrollHeight,document.documentElement.getBoundingClientRect().height);
-        var w=0; var k=b.children;
-        for(var i=0;i<k.length;i++){ var r=k[i].getBoundingClientRect(); if(r.left+r.width>w) w=r.left+r.width; }
+        var lastBottom=0, k=b.children;
+        for(var i=0;i<k.length;i++){
+          var r=k[i].getBoundingClientRect();
+          if(r.height<=0 && r.width<=0) continue;
+          var bottom=r.top+r.height;
+          if(bottom>lastBottom) lastBottom=bottom;
+        }
+        if(lastBottom<=0){ lastBottom=Math.max(b.scrollHeight,document.documentElement.scrollHeight); }
+        var padB=parseFloat(window.getComputedStyle(b).paddingBottom)||0;
+        var h=Math.max(0, Math.ceil(lastBottom-b.getBoundingClientRect().top+padB));
+        var w=0;
+        for(var j=0;j<k.length;j++){ var rr=k[j].getBoundingClientRect(); if(rr.left+rr.width>w) w=rr.left+rr.width; }
         if(w<=0){ w=b.scrollWidth; }
         w=Math.min(w+4, document.documentElement.clientWidth);
-        if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(JSON.stringify({h:Math.ceil(h),w:Math.ceil(w)})); }
+        if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(JSON.stringify({h:h,w:Math.ceil(w)})); }
       }catch(e){}
     }
     post();
@@ -54,6 +62,10 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
 
   useEffect(() => {
     lastRef.current = { w: 0, h: 0 };
+    // Reinitialise la hauteur : si le contenu retrecit (fin de streaming,
+    // reponse re-mesuree), la bulle ne conserve pas l'ancienne hauteur, ce qui
+    // laissait un vide sous le texte.
+    setBox((b) => ({ w: b.w, h: 80 }));
   }, [content]);
 
   return (
