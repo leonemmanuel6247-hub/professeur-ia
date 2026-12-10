@@ -41,8 +41,6 @@ import { LlmMessage } from "../llm/types";
 
 type Attachment = { uri: string; mimeType: string; kind: "image" | "file"; fileName?: string };
 
-const ACTIONS = ["Plus simple", "Plus detaille", "Un autre exemple", "Pourquoi ?", "Montre-moi un schema", "Suivant"];
-
 export function ChatScreen() {
   const theme = useAppStore((s) => s.theme);
   const scale = useAppStore((s) => s.settings.fontScale);
@@ -567,24 +565,6 @@ export function ChatScreen() {
             </Text>
           </View>
         ) : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8 }}>
-          {ACTIONS.map((a) => (
-            <Chip
-              key={a}
-              label={a}
-              onPress={() =>
-                a === "Suivant"
-                  ? goToSection(currentIdx + 1)
-                  : a === "Montre-moi un schema"
-                    ? send(
-                        "Montre-moi un schema.",
-                        "GENERE UN VRAI SCHEMA DESSINE. INTERDIT de decrire la figure en texte. Apres une phrase d'intro, ecris un bloc ```json court puis un bloc ```html contenant OBLIGATOIREMENT un <svg> ou un <canvas> avec des formes (axes, points, vecteurs, courbes). Un HTML sans svg/canvas est refuse."
-                      )
-                    : send(a)
-              }
-            />
-          ))}
-        </View>
         <View
           style={{
             flexDirection: "row",
@@ -605,16 +585,16 @@ export function ChatScreen() {
               if (!shot.canceled && shot.assets[0])
                 await handleAsset({ uri: shot.assets[0].uri, name: `page-${Date.now()}.jpg`, mimeType: "image/jpeg" });
             }}
-            style={{ minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center" }}
+            style={{ minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ color: ingesting ? theme.textMuted : theme.primary, fontWeight: "700" }}>Photo</Text>
+            <Ionicons name="image-outline" size={24} color={ingesting ? theme.textMuted : theme.primary} />
           </Pressable>
           <Pressable
             accessibilityLabel="Joindre un PDF"
             onPress={() => { if (!ingesting) void pickPdf(); }}
-            style={{ minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center" }}
+            style={{ minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ color: ingesting ? theme.textMuted : theme.primary, fontWeight: "700" }}>PDF</Text>
+            <Ionicons name="document-outline" size={24} color={ingesting ? theme.textMuted : theme.primary} />
           </Pressable>
           <TextInput
             value={input}
@@ -635,18 +615,32 @@ export function ChatScreen() {
             }}
           />
           {streaming ? (
-            <Btn title="Stop" variant="danger" onPress={() => abortRef.current?.abort()} />
+            <Pressable
+              accessibilityLabel="Arreter"
+              onPress={() => abortRef.current?.abort()}
+              style={{ minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <Ionicons name="stop-circle-outline" size={26} color={theme.danger || theme.primary} />
+            </Pressable>
           ) : (
-            <Btn
-              title="Regen"
-              variant="ghost"
+            <Pressable
+              accessibilityLabel="Regenerer la reponse"
               onPress={() => {
                 const lastUser = [...messages].reverse().find((m) => m.role === "user");
                 if (lastUser) send("Regénère ta dernière réponse, plus claire.");
               }}
-            />
+              style={{ minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <Ionicons name="refresh" size={24} color={theme.primary} />
+            </Pressable>
           )}
-          <Btn title="Envoyer" onPress={() => send(input)} />
+          <Pressable
+            accessibilityLabel="Envoyer"
+            onPress={() => send(input)}
+            style={{ minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Ionicons name="paper-plane" size={24} color={theme.primary} />
+          </Pressable>
         </View>
       </KeyboardAvoidingView>
     </Screen>

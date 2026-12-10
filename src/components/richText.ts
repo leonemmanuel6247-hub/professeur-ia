@@ -119,9 +119,10 @@ export function buildMessageHtml(content: string, theme: ThemeColors, bubbleId =
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <style>${KATEX_CSS}</style>
 <style>
-html,body{margin:0;padding:0;background:transparent;overflow:visible}
-body{padding:2px 2px 10px;color:${theme.text};font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.65;word-wrap:break-word}
-h1,h2,h3,h4{margin:12px 0 6px;line-height:1.25}
+html,body{margin:0;padding:0;background:transparent;overflow-x:hidden;overflow-y:visible;max-width:100%}
+body{padding:2px 2px 10px;color:${theme.text};font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.65;word-wrap:break-word;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
+*{max-width:100%;box-sizing:border-box}
+h1,h2,h3,h4{margin:12px 0 6px;line-height:1.25;word-wrap:break-word;overflow-wrap:anywhere}
 h1{font-size:20px}h2{font-size:18px}h3{font-size:16px}h4{font-size:15px}
 p{margin:6px 0}
 pre,code{font-family:ui-monospace,SFMono-Regular,monospace;background:${theme.surfaceAlt};border-radius:4px}
@@ -141,6 +142,7 @@ a{pointer-events:none;color:${theme.primary}}
 <script>
 (function(){
   var last=-1;
+  var lastW=-1;
   function measure(){
     try{
       var b=document.body;
@@ -149,14 +151,32 @@ a{pointer-events:none;color:${theme.primary}}
       return Math.ceil(h);
     }catch(e){ return 0; }
   }
+  function measureW(){
+    try{
+      // Largeur naturelle du contenu : on mesure l'union des boites enfants,
+      // bornee par la largeur du viewport (le body ne depasse jamais l'ecran).
+      var w=0;
+      var kids=document.body.children;
+      for(var i=0;i<kids.length;i++){
+        var r=kids[i].getBoundingClientRect();
+        var right=r.left+r.width;
+        if(right>w) w=right;
+      }
+      if(w<=0){ w=document.body.scrollWidth; }
+      var max=document.documentElement.clientWidth;
+      return Math.ceil(Math.min(w+4, max));
+    }catch(e){ return 0; }
+  }
   function send(){
     try{
       var h=measure();
       if(h<1) return;
-      if(Math.abs(h-last)<1) return;
-      last=h;
-      if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(String(h)); }
-      else if(window.parent){ window.parent.postMessage({__katexH:h,__katexId:${JSON.stringify(bubbleId)}}, "*"); }
+      var w=measureW();
+      if(Math.abs(h-last)<1 && Math.abs(w-lastW)<1) return;
+      last=h; lastW=w;
+      var payload=JSON.stringify({h:h,w:w});
+      if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(payload); }
+      else if(window.parent){ window.parent.postMessage({__katexH:h,__katexW:w,__katexId:${JSON.stringify(bubbleId)}}, "*"); }
     }catch(e){}
   }
   if(window.ResizeObserver){ try{ new ResizeObserver(function(){ send(); }).observe(document.body); }catch(e){} }
