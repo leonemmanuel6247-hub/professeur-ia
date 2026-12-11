@@ -102,6 +102,13 @@ export function ChatScreen() {
       if (cancelled) return;
       setCourse(c);
       let cid = params.conversationId;
+      // Si une conversation est deja chargee localement (et qu'aucune nouvelle
+      // conversation n'est explicitement demandee), on la conserve : ne jamais
+      // re-resoudre vers convs[0], sinon on change de conversation en pleine
+      // discussion et les nouveaux messages disparaissent.
+      if (!cid && convIdRef.current) {
+        cid = convIdRef.current;
+      }
       if (!cid && params.mode === "lesson" && params.sectionId && c) {
         const plan = parsePlan(c.planJson);
         const section = findSection(plan, params.sectionId);
@@ -115,14 +122,25 @@ export function ChatScreen() {
         else cid = (await createConversation(courseId, c?.title || "Lecon")).id;
       }
       if (cancelled || sendingRef.current) return;
+      // Deux cas distincts :
+      // - Bascule EXPLICITE vers une autre conversation (params.conversationId
+      //   change) : on recharge depuis la base.
+      // - Sinon, l'etat local (messagesRef) reste la source de verite : recharger
+      //   depuis la base ecraserait un message en cours d'envoi/generation, ce
+      //   qui fait disparaitre les nouveaux prompts et reponses (bug historique
+      //   deja corrige en v8/v9).
+      const requestedId = params.conversationId;
+      const explicitSwitch = !!requestedId && requestedId !== convIdRef.current;
       const conversationChanged = cid !== convIdRef.current;
-      if (conversationChanged) {
+      if (explicitSwitch || conversationChanged) {
         convIdRef.current = cid!;
         setConvId(cid!);
-        const loaded = await listMessages(cid!);
-        if (cancelled || sendingRef.current) return;
-        messagesRef.current = loaded;
-        setMessages(loaded);
+        if (explicitSwitch || messagesRef.current.length === 0) {
+          const loaded = await listMessages(cid!);
+          if (cancelled || sendingRef.current) return;
+          messagesRef.current = loaded;
+          setMessages(loaded);
+        }
       }
       if (params.mode === "lesson" && params.sectionId && c && !sendingRef.current) {
         const plan = parsePlan(c.planJson);
@@ -522,6 +540,7 @@ export function ChatScreen() {
           }}
           keyboardShouldPersistTaps="handled"
           removeClippedSubviews={false}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 20 }}
           renderItem={({ item }) => (
             <MessageBubble
               msg={item}
