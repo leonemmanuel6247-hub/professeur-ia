@@ -113,7 +113,7 @@ export function markdownToHtml(md: string): string {
   return html;
 }
 
-export function buildMessageHtml(content: string, theme: ThemeColors, bubbleId = ""): string {
+export function buildMessageHtml(content: string, theme: ThemeColors, bubbleId = "", measure = true): string {
   const body = markdownToHtml(content);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -139,7 +139,7 @@ th,td{border:1px solid ${theme.border};padding:6px 8px;font-size:14px;text-align
 th{background:${theme.surfaceAlt};font-weight:700}
 a{pointer-events:none;color:${theme.primary}}
 </style></head><body style="color:${theme.text || "#F4F6FF"};background:transparent">${body}
-<script>
+${measure ? `<script>
 (function(){
   var last=-1;
   var lastW=-1;
@@ -158,7 +158,11 @@ a{pointer-events:none;color:${theme.primary}}
         if(bottom>lastBottom) lastBottom=bottom;
       }
       if(lastBottom<=0){
-        lastBottom=Math.max(b.scrollHeight,document.documentElement.scrollHeight);
+        // Aucun enfant mesurable (page pas encore rendue) : ne RIEN poster.
+        // Envoyer scrollHeight ici risque d'envoyer la hauteur du viewport
+        // Android, ce qui cree une bulle geante qui pousse tout le reste
+        // hors ecran (les prompts suivants semblaient ne pas s'afficher).
+        return 0;
       }
       var bodyTop=b.getBoundingClientRect().top;
       var h=Math.ceil(lastBottom-bodyTop);
@@ -204,6 +208,6 @@ a{pointer-events:none;color:${theme.primary}}
   var ticks=0;
   var iv=setInterval(function(){ send(); if(++ticks>120) clearInterval(iv); },120);
 })();
-</script>
+</script>` : ""}
 </body></html>`;
 }

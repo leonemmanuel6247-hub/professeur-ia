@@ -72,15 +72,20 @@ export function ChatScreen() {
   const [pendingIntro, setPendingIntro] = useState(false);
   const nav = useNavigation<NavigationProp<RootStackParamList>>();
 
-  // Fait defiler en bas uniquement quand une nouvelle bulle apparait (nouveau
-  // prompt / debut de reponse), jamais pendant la re-mesure du streaming, pour
-  // ne pas arracher la lecture a l'utilisateur.
+  // Fait defiler en bas uniquement quand une bulle UTILISATEUR apparait (l'utilisateur
+  // vient d'envoyer, il doit voir ce qu'il a envoye). Pendant la generation, on ne
+  // scrolle plus : la hauteur des WebViews grandit de facon asynchrone et un
+  // scrollToEnd repete arrache la lecture / laisse croire que les messages
+  // suivants ne s'affichent pas. Pas de maintainVisibleContentPosition non plus :
+  // il date de la v15 (absente du stable v13) et perturbait le scroll Android
+  // quand la hauteur des cellules change apres coup (re-mesure KaTeX).
   const msgCount = messages.length;
+  const lastRole = messages.length ? messages[messages.length - 1].role : "";
   useEffect(() => {
-    if (msgCount === 0) return;
+    if (msgCount === 0 || lastRole !== "user") return;
     const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
     return () => clearTimeout(t);
-  }, [msgCount]);
+  }, [msgCount, lastRole]);
 
   const planSections = course && params.mode === "lesson" ? flattenPlan(parsePlan(course.planJson)) : [];
   const currentIdx = params.sectionId ? planSections.findIndex((s) => s.id === params.sectionId) : -1;
@@ -540,7 +545,6 @@ export function ChatScreen() {
           }}
           keyboardShouldPersistTaps="handled"
           removeClippedSubviews={false}
-          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 20 }}
           renderItem={({ item }) => (
             <MessageBubble
               msg={item}
