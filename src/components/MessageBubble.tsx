@@ -192,17 +192,16 @@ export function MessageBubble({ msg, onCopy, streaming }: MessageBubbleProps) {
         </View>
       ) : null}
 
-      <Modal
-        visible={panelOpen}
-        transparent
-        animationType="none"
-        onRequestClose={() => setPanelOpen(false)}
-      >
-        <SchemaPanel
-          html={schemaHtml}
-          onClose={() => setPanelOpen(false)}
-        />
-      </Modal>
+      {panelOpen ? (
+        <Modal
+          visible
+          transparent
+          animationType="none"
+          onRequestClose={() => setPanelOpen(false)}
+        >
+          <SchemaPanel html={schemaHtml} onClose={() => setPanelOpen(false)} />
+        </Modal>
+      ) : null}
     </View>
   );
 }

@@ -120,7 +120,7 @@ export function buildMessageHtml(content: string, theme: ThemeColors, bubbleId =
 <style>${KATEX_CSS}</style>
 <style>
 html,body{margin:0;padding:0;background:transparent;overflow-x:hidden;overflow-y:visible;max-width:100%}
-body{padding:2px 2px 10px;color:${theme.text};font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.65;word-wrap:break-word;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
+body{padding:1px 2px 2px;color:${theme.text};font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.65;word-wrap:break-word;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
 *{max-width:100%;box-sizing:border-box}
 h1,h2,h3,h4{margin:12px 0 6px;line-height:1.25;word-wrap:break-word;overflow-wrap:anywhere}
 h1{font-size:20px}h2{font-size:18px}h3{font-size:16px}h4{font-size:15px}
@@ -191,8 +191,7 @@ a{pointer-events:none;color:${theme.primary}}
       var w=measureW();
       if(Math.abs(h-last)<1 && Math.abs(w-lastW)<1) return;
       last=h; lastW=w;
-      var payload=JSON.stringify({h:h,w:w});
-      if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(payload); }
+      if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(String(h)); }
       else if(window.parent){ window.parent.postMessage({__katexH:h,__katexW:w,__katexId:${JSON.stringify(bubbleId)}}, "*"); }
     }catch(e){}
   }

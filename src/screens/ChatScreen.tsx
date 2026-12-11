@@ -72,6 +72,16 @@ export function ChatScreen() {
   const [pendingIntro, setPendingIntro] = useState(false);
   const nav = useNavigation<NavigationProp<RootStackParamList>>();
 
+  // Fait defiler en bas uniquement quand une nouvelle bulle apparait (nouveau
+  // prompt / debut de reponse), jamais pendant la re-mesure du streaming, pour
+  // ne pas arracher la lecture a l'utilisateur.
+  const msgCount = messages.length;
+  useEffect(() => {
+    if (msgCount === 0) return;
+    const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
+    return () => clearTimeout(t);
+  }, [msgCount]);
+
   const planSections = course && params.mode === "lesson" ? flattenPlan(parsePlan(course.planJson)) : [];
   const currentIdx = params.sectionId ? planSections.findIndex((s) => s.id === params.sectionId) : -1;
 

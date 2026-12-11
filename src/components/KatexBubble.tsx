@@ -5,32 +5,31 @@ import { useAppStore } from "../store/useAppStore";
 import { buildMessageHtml } from "./richText";
 
 /**
- * Bulle KaTeX : rend le Markdown/LaTeX dans un WebView. La largeur ET la
- * hauteur s'adaptent au contenu (mesurees dans la page), de sorte qu'une
- * reponse courte reste compacte et qu'une reponse longue s'etire jusqu'a la
- * limite de l'ecran sans jamais depasser le cadre de la cellule.
+ * Bulle KaTeX : rend le Markdown/LaTeX dans un WebView dont la hauteur suit
+ * exactement la hauteur du contenu (mesuree dans la page). La largeur est fixe
+ * a la largeur de la cellule : mesurer et afficher a la meme largeur evite tout
+ * reflow qui fausserait la hauteur (vide en bas ou texte coupe).
  */
 export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?: number }) {
   const theme = useAppStore((s) => s.theme);
   const { width } = useWindowDimensions();
   const html = useMemo(() => buildMessageHtml(content, theme), [content, theme]);
-  const [box, setBox] = useState({ w: 0, h: 80 });
-  const lastRef = useRef({ w: 0, h: 0 });
+  const [h, setH] = useState(24);
+  const lastH = useRef(0);
 
   const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
 
-  const applyMeasure = (w: number, h: number) => {
-    if (!Number.isFinite(h) || h <= 4 || h >= 200000) return;
-    const nw =
-      Number.isFinite(w) && w > 40 ? Math.max(120, Math.min(w, boundedWidth)) : boundedWidth;
-    const last = lastRef.current;
-    if (Math.abs(nw - last.w) >= 1 || Math.abs(h - last.h) >= 1) {
-      lastRef.current = { w: nw, h };
-      setBox({ w: nw, h });
+  const applyHeight = (n: number) => {
+    if (!Number.isFinite(n) || n <= 4 || n >= 200000) return;
+    if (Math.abs(n - lastH.current) >= 1) {
+      lastH.current = n;
+      setH(n);
     }
   };
 
-  // Force une mesure fiable meme si le script de la page n'a pas poste.
+  // Mesure = bas reel du dernier bloc enfant. On evite scrollHeight /
+  // getBoundingClientRect du body qui, sur Android WebView, peuvent renvoyer la
+  // hauteur du viewport (=> bulle bien plus haute que le texte, vide en bas).
   const probe = `(function(){
     function post(){
       try{
@@ -45,27 +44,23 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
         if(lastBottom<=0){ lastBottom=Math.max(b.scrollHeight,document.documentElement.scrollHeight); }
         var padB=parseFloat(window.getComputedStyle(b).paddingBottom)||0;
         var h=Math.max(0, Math.ceil(lastBottom-b.getBoundingClientRect().top+padB));
-        var w=0;
-        for(var j=0;j<k.length;j++){ var rr=k[j].getBoundingClientRect(); if(rr.left+rr.width>w) w=rr.left+rr.width; }
-        if(w<=0){ w=b.scrollWidth; }
-        w=Math.min(w+4, document.documentElement.clientWidth);
-        if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(JSON.stringify({h:h,w:Math.ceil(w)})); }
+        if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(String(h)); }
       }catch(e){}
     }
     post();
+    if(window.ResizeObserver){ try{ new ResizeObserver(post).observe(document.body); }catch(e){} }
+    if(window.MutationObserver){ try{ new MutationObserver(post).observe(document.body,{childList:true,subtree:true,characterData:true}); }catch(e){} }
     window.addEventListener('load', post);
     if(document.fonts && document.fonts.ready){ document.fonts.ready.then(post); }
-    setTimeout(post, 120);
+    setTimeout(post, 60);
+    setTimeout(post, 180);
     setTimeout(post, 400);
     true;
   })();`;
 
   useEffect(() => {
-    lastRef.current = { w: 0, h: 0 };
-    // Reinitialise la hauteur : si le contenu retrecit (fin de streaming,
-    // reponse re-mesuree), la bulle ne conserve pas l'ancienne hauteur, ce qui
-    // laissait un vide sous le texte.
-    setBox((b) => ({ w: b.w, h: 80 }));
+    lastH.current = 0;
+    setH(24);
   }, [content]);
 
   return (
@@ -83,21 +78,14 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       onShouldStartLoadWithRequest={(r) => r.url.startsWith("about:") || r.url.startsWith("data:")}
       injectedJavaScript={probe}
       onLoadEnd={() => {
-        lastRef.current = { w: 0, h: 0 };
+        lastH.current = 0;
       }}
       onMessage={(e) => {
-        const raw = e.nativeEvent.data;
-        try {
-          const data = JSON.parse(raw) as { h: number; w: number };
-          applyMeasure(Number(data.w), Number(data.h));
-        } catch {
-          const n = Number(raw);
-          if (Number.isFinite(n)) applyMeasure(boundedWidth, n);
-        }
+        applyHeight(Number(e.nativeEvent.data));
       }}
       style={{
-        width: box.w || boundedWidth,
-        height: box.h,
+        width: boundedWidth,
+        height: h,
         backgroundColor: theme.bubbleAi || theme.bg,
       }}
     />
