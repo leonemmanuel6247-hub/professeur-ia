@@ -149,10 +149,10 @@ function Inline({
                 fontFamily: "monospace",
                 color: codeColor,
                 fontStyle: "italic",
-                fontSize: (p.k === "ld" ? 16 : 14) * scale,
+                fontSize: (p.k === "ld" ? 15 : 14) * scale,
               }}
             >
-              {p.k === "ld" ? `\n${p.v}\n` : p.v}
+              {p.k === "ld" ? `\n\n${p.v}\n\n` : p.v}
             </Text>
           );
         return <Text key={i}>{p.v}</Text>;
