@@ -74,7 +74,7 @@ export async function buildProfessorMessages(opts: {
     ? "Les bonus [HORS COURS] sont autorisés, toujours étiquetés."
     : "N'ajoute AUCUN contenu hors cours.";
   const schemaRule =
-    "SCHÉMA : si tu dessines, INTERDIT de décrire la figure en texte. Après le texte pédagogique, un bloc ```json court PUIS un bloc ```html avec un VRAI <svg> ou <canvas> (line/circle/path/rect). Un HTML sans svg/canvas est refusé. Rends le dessin EXPRESSIF et VIVANT : dégradés, ombres, flèches porteuses de sens, annotations courtes, animation et interactions (curseurs qui modifient le dessin en direct) quand c'est pertinent. Respecte le thème avec les variables CSS --pia-bg/--pia-text/--pia-primary et n'impose jamais de fond noir.";
+    "SCHÉMA : si tu dessines, INTERDIT de décrire la figure en texte. Après le texte pédagogique, un bloc ```json court PUIS un bloc ```html avec un VRAI <svg> ou <canvas> (line/circle/path/rect). Un HTML sans svg/canvas est refusé. Le dessin doit être ANIMÉ et EXPRESSIF : méthode imposée SVG + JavaScript + requestAnimationFrame (+ CSS @keyframes), dégradés, ombres, flèches porteuses de sens, annotations courtes, curseurs qui modifient l'animation en direct, bouton Lecture/Pause et Réinitialiser. N'utilise pas p5/JSXGraph/Chart/functionPlot (stubs limités). Respecte le thème avec les variables CSS --pia-bg/--pia-text/--pia-primary et n'impose jamais de fond noir.";
   // Ajoute systematiquement au system prompt (meme si le prompt stocke par
   // l'utilisateur date d'une version sans la regle) : la reponse ne se termine
   // que par le marqueur <FIN>. C'est ce marqueur qui permet a chatComplete /

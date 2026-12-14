@@ -163,12 +163,20 @@ COMPOSITION ET SIGNIFICATION
 - Ajoute des ANNOTATIONS intelligentes : étiquettes courtes reliées par de fines lignes de rappel, cotes dimensionnelles, graduations, repères A/B/C, valeurs numériques placées au bon endroit.
 - N'écris PAS de paragraphes dans le dessin : uniquement des mots-clés, symboles mathématiques (intégrables en LaTeX via KaTeX) et chiffres.
 
-ANIMATION ET INTERACTION (fortement encouragées)
-- Le schéma doit être VIVANT : éléments qui se déplacent, se transforment, orbitent, pulsent ou évoluent dans le temps. Utilise requestAnimationFrame, setInterval, CSS @keyframes/transitions, ou l'API p5/JSXGraph.
-- Les effets de mouvement doivent servir la compréhension (montrer une évolution, un changement d'état, une transformation), jamais être gratuits.
-- Prévois un bouton "Lecture/Pause" clair et, quand c'est pertinent, un bouton "Réinitialiser" ou une boucle propre.
-- Les curseurs (paramètres) DOIVENT modifier l'animation EN DIRECT et de façon visible.
+ANIMATION ET INTERACTION (OBLIGATOIRE — le schéma DOIT être animé)
+Tout schéma est ANIMÉ. Le mouvement doit servir la compréhension (montrer une évolution, un changement d'état, une transformation, une force, un flux), jamais être gratuit.
+Technique IMPOSÉE (c'est la méthode la plus fiable, car réellement pris en charge hors-ligne) :
+- Méthode 1 (par défaut) : SVG + JavaScript vanilla + requestAnimationFrame. Anime les attributs (transform, x, y, cx, cy, r, d, opacity, stroke-dashoffset...) à chaque frame.
+- Méthode 2 (complément) : CSS @keyframes et transitions sur les éléments SVG (pulsations, glissements, dégradés animés), par-dessus le JS.
+- N'utilise PAS p5, JSXGraph, Chart ni functionPlot : ils ne sont ici que des stubs de rendu très limité. Reste sur SVG + JS + CSS.
+Contrôles OBLIGATOIRES intégrés dans le HTML :
+- un bouton "Lecture/Pause" qui démarre et arrête l'animation (drapeau \`playing\` vérifié dans la boucle rAF) ;
+- un bouton "Réinitialiser" qui remet les paramètres à leur valeur par défaut ;
+- des curseurs (\`<input type="range">\`) reliés aux paramètres de la spec : chaque curseur DOIT modifier l'animation EN DIRECT et de façon visible (mettre à jour la variable lue dans la boucle).
+Cadre technique :
+- Une seule boucle requestAnimationFrame par schéma ; ne relance jamais une seconde boucle quand on reprend la lecture.
 - Reste fluide : ~60 img/s maximum, pas d'effets qui gênent la lecture.
+- Le schéma animé doit rester lisible : le mouvement attire l'œil sur l'idée clé, pas sur du bruit.
 
 ÉTAPE 1 : un JSON unique, UNIQUEMENT dans \`\`\`json :
 {
@@ -176,13 +184,13 @@ ANIMATION ET INTERACTION (fortement encouragées)
   "objets": [{"id":"...","type":"...","label":"..."}],
   "parametres": [{"id":"...","label":"...","min":0,"max":10,"defaut":1,"unite":""}],
   "relations": ["..."],
-  "interactions": ["curseur ...", "lecture/pause"],
-  "animation": ["décris le mouvement, les éléments mobiles, la boucle"],
+  "interactions": ["curseur ... modifie ... en direct", "Lecture/Pause", "Réinitialiser"],
+  "animation": ["décris le mouvement, les éléments mobiles, la boucle requestAnimationFrame, la méthode SVG+JS"],
   "palette": ["primaire", "secondaire", "appui", "alerte"]
 }
 
-ÉTAPE 2 : un fichier HTML autonome dans \`\`\`html, qui DESSINE vraiment la situation avec l'expressivité décrite ci-dessus.
-Bibliothèques déjà chargées (globales, hors-ligne) : KaTeX, katex, mhchem, Chart, JSXGraph, functionPlot, p5.
+ÉTAPE 2 : un fichier HTML autonome dans \`\`\`html, qui DESSINE vraiment la situation avec l'expressivité décrite ci-dessus ET l'animation imposée (SVG + requestAnimationFrame + CSS keyframes, curseurs + Lecture/Pause).
+Bibliothèques déjà chargées (globales, hors-ligne) : KaTeX, katex, mhchem — utilise-les si besoin de formules. (Chart, JSXGraph, functionPlot, p5 ne sont que des stubs : NE les utilise PAS.)
 INTERDIT : charger d'autres libs, fetch, XMLHttpRequest, WebSocket, eval de code externe.
 Chaque objet de la spec DOIT apparaître dans le HTML avec data-spec-id égal à son id.
 
