@@ -7,21 +7,21 @@ function expectIncludes(text: string, part: string) {
 
 const professor = DEFAULT_PROMPTS.professeur;
 expectIncludes(professor, "REPRODUCTIBLE");
-expectIncludes(professor, "controle pertinent");
-expectIncludes(professor, "donnees et hypotheses");
+expectIncludes(professor, "contrôle pertinent");
+expectIncludes(professor, "données et hypothèses");
 expectIncludes(professor, "<FIN>");
 
 const lesson = DEFAULT_PROMPTS.lecon;
-expectIncludes(lesson, "## Demonstration");
-expectIncludes(lesson, "## Exemple resolu");
-expectIncludes(lesson, "A refaire");
+expectIncludes(lesson, "## Démonstration");
+expectIncludes(lesson, "## Exemple résolu");
+expectIncludes(lesson, "À refaire");
 expectIncludes(lesson, "## Mini-quiz");
 
 const exercise = DEFAULT_PROMPTS.exercice;
-expectIncludes(exercise, "REGLES DE VARIETE");
+expectIncludes(exercise, "RÈGLES DE VARIÉTÉ");
 expectIncludes(exercise, "recent_exercises");
 expectIncludes(exercise, "weak_notions");
-expectIncludes(exercise, "ENTIEREMENT REPRODUCTIBLE");
+expectIncludes(exercise, "ENTIÈREMENT REPRODUCTIBLE");
 
 const filled = fillPrompt("Bonjour {name}, {missing}", { name: "Professeur IA" });
 assert.equal(filled, "Bonjour Professeur IA, {missing}");

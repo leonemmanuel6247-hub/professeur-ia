@@ -151,7 +151,7 @@ export async function addMessage(msg: Omit<ChatMessage, "id" | "createdAt"> & { 
   };
   const db = await getDb();
   await db.runAsync(
-    "INSERT INTO messages (id, conversation_id, role, content, tokens, created_at, extra_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT OR REPLACE INTO messages (id, conversation_id, role, content, tokens, created_at, extra_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
     [m.id, m.conversationId, m.role, m.content, m.tokens, m.createdAt, m.extraJson ?? ""]
   );
   await db.runAsync("UPDATE conversations SET updated_at = ? WHERE id = ?", [m.createdAt, m.conversationId]);

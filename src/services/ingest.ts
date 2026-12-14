@@ -16,6 +16,7 @@ import {
   splitIntoPages,
   splitPdfIntoChunks,
 } from "./pdf";
+import { extractJsonObject } from "./context";
 
 export type IngestProgress = (step: string, ratio: number) => void;
 
@@ -31,17 +32,7 @@ export interface IngestBatchResult extends IngestResult {
 }
 
 function extractJson(text: string): Record<string, unknown> | null {
-  const trimmed = text.trim();
-  const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const raw = fence ? fence[1] : trimmed;
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
+  return extractJsonObject(text);
 }
 
 async function analyzeStructure(

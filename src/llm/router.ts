@@ -80,6 +80,83 @@ export const FINISH_RE = /<\s*\/?\s*FIN\s*>/i;
 const MAX_CONTINUATIONS = 20;
 
 /**
+ * Indices qu'une reponse a ete coupee en plein milieu (fin de flux prematuree
+ * par une passerelle qui ferme la connexion pendant une pause). Volontairement
+ * prudent : on ne relance QUE si la fin est manifestement incomplete, pour
+ * eviter tout redemarrage inutile du modele.
+ */
+function looksTruncated(text: string): boolean {
+  const t = (text || "").trimEnd();
+  if (!t) return false;
+  // Marquages Markdown/LaTeX ouverts non fermes = coupure quasi certaine.
+  if ((t.match(/```/g) || []).length % 2 === 1) return true;
+  if ((t.match(/\$\$/g) || []).length % 2 === 1) return true;
+  if ((t.match(/\*\*/g) || []).length % 2 === 1) return true;
+  // Fin sur un connecteur/ouverture : la phrase ne peut pas s'arreter la.
+  if (/[(\[{,;:=+\-–—]$/.test(t)) return true;
+  if (/\b(et|ou|de|du|des|le|la|les|un|une|avec|pour|dans|sur|donc|car|mais)\s*$/i.test(t)) return true;
+  return false;
+}
+
+const CONTINUE_INSTRUCTION =
+  "Ta reponse precedente a ete interrompue par une coupure de connexion. " +
+  "Reprends EXACTEMENT au mot suivant, sans rien repeter et sans recommencer. " +
+  "N'ajoute aucune introduction. Termine par le marqueur <FIN> seul sur la derniere ligne.";
+
+/**
+ * Appel de chat ROBUSTE mais SANS le bug de la WebView Android : au lieu de la
+ * boucle `chatUntilFinished` (qui reinjectait TOUT l'historique a chaque tour et
+ * faisait repartir le 2e prompt hors de l'ecran), on fait UN appel normal, puis
+ * une continuation COURTE ET BORNEE uniquement si la fin parait reellement
+ * coupee. La continuation n'ajoute que le fragment deja produit + une consigne
+ * courte (jamais le prompt complet), ce qui fonctionne pour les API stateless
+ * comme pour les passerelles a session.
+ */
+export async function chatComplete(
+  profiles: AiProfile[],
+  messages: LlmMessage[],
+  options: ChatOptions = {}
+): Promise<ChatResult & { profileId: string }> {
+  const baseMessages = [...messages];
+  let acc = "";
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let profileId = "";
+  const maxRounds = 3;
+
+  for (let round = 0; round < maxRounds; round++) {
+    // 1er tour : histoire complete. Tours suivants : uniquement [fragment + consigne].
+    const history: LlmMessage[] = acc
+      ? [
+          { role: "assistant", content: acc },
+          { role: "user", content: CONTINUE_INSTRUCTION },
+        ]
+      : baseMessages;
+
+    const res = await chatWithFallback(profiles, history, options);
+    profileId = profileId || res.profileId;
+    promptTokens += res.promptTokens;
+    completionTokens += res.completionTokens;
+
+    const finished = FINISH_RE.test(res.text);
+    const piece = stripFinish(res.text);
+    if (piece.trim()) {
+      acc += piece;
+      if (finished) break;
+    } else if (finished) {
+      break;
+    } else {
+      // Rien de nouveau : inutile de relancer.
+      break;
+    }
+    // On ne relance la continuation que si la fin semble coupee.
+    if (!looksTruncated(acc)) break;
+  }
+
+  return { text: stripFinish(acc).trim(), promptTokens, completionTokens, profileId };
+}
+
+/**
  * Consigne ajoutee aux prompts : la reponse ne se termine que par le marqueur
  * <FIN>, ecrit uniquement quand tout le contenu est vraiment produit.
  */

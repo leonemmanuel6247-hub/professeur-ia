@@ -25,21 +25,22 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const theme = useAppStore((s) => s.theme);
   const { width } = useWindowDimensions();
   const html = useMemo(() => buildMessageHtml(content, theme), [content, theme]);
-  const [h, setH] = useState(24);
-  const [failed, setFailed] = useState(false);
-  const lastH = useRef(0);
-  const gotMeasure = useRef(false);
-
-  const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
-
-  // Estimation haute de la hauteur attendue d'apres la longueur du texte :
-  // sert de garde-fou contre les mesures aberrantes de la WebView Android.
   const estHeight = useMemo(() => {
     const text = content || "";
     const lines = text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 55)), 0);
     return Math.max(160, lines * 34 + 120);
   }, [content]);
   const maxHeight = Math.min(24000, Math.max(estHeight * 2.5, 700));
+
+  // Hauteur initiale = estimation du contenu (jamais 24px) : evite le flash
+  // minuscule puis le saut, et garantit un cadre raisonnable meme si la
+  // premiere mesure Android est absente ou aberrante.
+  const [h, setH] = useState(estHeight);
+  const [failed, setFailed] = useState(false);
+  const lastH = useRef(0);
+  const gotMeasure = useRef(false);
+
+  const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
 
   const applyHeight = (raw: number) => {
     if (!Number.isFinite(raw) || raw <= 4 || raw >= 200000) return;
@@ -86,9 +87,9 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   useEffect(() => {
     lastH.current = 0;
     gotMeasure.current = false;
-    setH(24);
+    setH(estHeight);
     setFailed(false);
-  }, [content]);
+  }, [content, estHeight]);
 
   // Filet de securite : WebView chargee mais aucune mesure plausible apres
   // 2,5 s => on bascule sur le rendu texte pour ne jamais perdre le message.
@@ -113,7 +114,6 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       overScrollMode="never"
       javaScriptEnabled
       domStorageEnabled
-      androidLayerType="hardware"
       mixedContentMode="always"
       setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={(r) => r.url.startsWith("about:") || r.url.startsWith("data:")}

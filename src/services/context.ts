@@ -4,6 +4,25 @@ import { LlmMessage } from "../llm/types";
 import { parseIdentity, searchChunks, searchChunksForSection } from "./courses";
 import { listMastery } from "./courses";
 
+/**
+ * Extrait le premier objet JSON d'une reponse de modele, en tolerant les blocs
+ * ```json ... ``` et le texte parasite autour. Utilise par l'analyse de
+ * structure (ingest) et la generation d'exercices.
+ */
+export function extractJsonObject(text: string): Record<string, unknown> | null {
+  const trimmed = (text || "").trim();
+  const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const raw = fence ? fence[1] : trimmed;
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 export async function buildProfessorMessages(opts: {
   systemTpl: string;
   course: Course;
@@ -52,20 +71,19 @@ export async function buildProfessorMessages(opts: {
       .join(masteryTxt);
 
   const bonus = opts.horsCours
-    ? "Les bonus [HORS COURS] sont autorises, toujours etiquetes."
+    ? "Les bonus [HORS COURS] sont autorisés, toujours étiquetés."
     : "N'ajoute AUCUN contenu hors cours.";
   const schemaRule =
-    "SCHEMA: si tu dessines, INTERDIT de decrire la figure en texte. Apres le texte pedagogique, un bloc ```json court PUIS un bloc ```html avec un VRAI <svg> ou <canvas> (line/circle/path/rect). Un HTML sans svg/canvas est refuse.";
+    "SCHÉMA : si tu dessines, INTERDIT de décrire la figure en texte. Après le texte pédagogique, un bloc ```json court PUIS un bloc ```html avec un VRAI <svg> ou <canvas> (line/circle/path/rect). Un HTML sans svg/canvas est refusé. Rends le dessin EXPRESSIF et VIVANT : dégradés, ombres, flèches porteuses de sens, annotations courtes, animation et interactions (curseurs qui modifient le dessin en direct) quand c'est pertinent. Respecte le thème avec les variables CSS --pia-bg/--pia-text/--pia-primary et n'impose jamais de fond noir.";
   // Ajoute systematiquement au system prompt (meme si le prompt stocke par
   // l'utilisateur date d'une version sans la regle) : la reponse ne se termine
-  // que par le marqueur <FIN>, ce qui permet a chatUntilFinished de rejouer
-  // tant que la production n'est pas vraiment achevee.
+  // que par le marqueur <FIN>. C'est ce marqueur qui permet a chatComplete /
+  // chatUntilFinished de savoir si la production est vraiment achevee.
   const finishRule =
-    "FIN DE REPONSE : quand ta reponse est VRAIMENT terminee, ecris le marqueur <FIN> seul sur la toute derniere ligne, apres tout le reste. Ne t'arrete jamais en milieu de reponse : si tu as besoin de reflechir, continue simplement. N'ecris ce marqueur QUE lorsque tu as fini.";
+    "FIN DE RÉPONSE : quand ta réponse est VRAIMENT terminée, écris le marqueur <FIN> seul sur la toute dernière ligne, après tout le reste. Ne t'arrête jamais en milieu de réponse : si tu as besoin de réfléchir, continue simplement. N'écris ce marqueur QUE lorsque tu as fini.";
 
   let history = compressHistory(opts.history);
   const replyBudget = Math.min(4096, Math.floor(opts.maxContext * 0.3));
-  const systemBase = fill(passages) + "\n" + bonus + "\n" + schemaRule + "\n" + finishRule + (opts.extraInstruction ? `\n${opts.extraInstruction}` : "");
 
   const pack = () => {
     const mapped = history.map((h) => ({
@@ -134,7 +152,6 @@ export async function buildProfessorMessages(opts: {
     packed = pack();
   }
 
-  void systemBase;
   return packed.msgs;
 }
 

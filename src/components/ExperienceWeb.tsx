@@ -20,7 +20,13 @@ export function ExperienceWeb({
   const [codeOpen, setCodeOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(true);
-  const wrapped = wrapExperienceHtml(html);
+  const wrapped = wrapExperienceHtml(html, {
+    bg: theme.bg,
+    text: theme.text,
+    primary: theme.primary,
+    border: theme.border,
+    surface: theme.surface,
+  });
   const ids = spec?.objets?.map((o) => o.id) ?? [];
 
   const injectIds = `

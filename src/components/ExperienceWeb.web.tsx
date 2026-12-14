@@ -18,7 +18,13 @@ export function ExperienceWeb({
   const [codeOpen, setCodeOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [frameKey, setFrameKey] = useState(0);
-  const wrapped = wrapExperienceHtml(html);
+  const wrapped = wrapExperienceHtml(html, {
+    bg: theme.bg,
+    text: theme.text,
+    primary: theme.primary,
+    border: theme.border,
+    surface: theme.surface,
+  });
 
   const renderFrame = (key: number) => (
     <iframe

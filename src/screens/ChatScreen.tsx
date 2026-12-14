@@ -33,7 +33,7 @@ import {
   listMessages,
 } from "../services/conversations";
 import { buildProfessorMessages, extractSchemaBlocks, stripFinishMarker } from "../services/context";
-import { chatUntilFinished } from "../llm/router";
+import { chatComplete } from "../llm/router";
 import { orderedForRole } from "../services/providers";
 import { uid, logError } from "../db/database";
 import { guessMime, readAsBase64, fileSize } from "../services/pdf";
@@ -173,7 +173,10 @@ export function ChatScreen() {
     const userText = text.trim();
     if (!userText && !attachment) return;
     if (ingesting) return;
-    if (streaming) {
+    // Un envoi est deja en cours (sendingRef est plus fiable que l'etat React
+    // `streaming`, pas encore committe au moment du double-tap) : on l'interrompt
+    // avant de relancer, comme le fait le bouton Stop.
+    if (sendingRef.current || streaming) {
       try {
         abortRef.current?.abort();
       } catch {
@@ -281,9 +284,12 @@ export function ChatScreen() {
       }
       const ordered = orderedForRole(profiles, "default", settings.defaultProviderId);
       let lastPaint = 0;
-      // chatUntilFinished : rejoue tant que la balise <FIN> n'est pas recue,
-      // pour ne jamais clore une reponse en plein milieu d'une longue production.
-      const res = await chatUntilFinished(ordered, built, {
+      // chatComplete : UN appel normal, puis une continuation COURTE ET BORNEE
+      // uniquement si la fin de la reponse parait reellement coupee. On n'utilise
+      // PAS chatUntilFinished ici : sa boucle reinjectait tout l'historique a
+      // chaque tour et, sur la WebView Android, faisait repartir le 2e prompt et
+      // sa reponse hors de l'ecran (bug des messages suivants invisibles).
+      const res = await chatComplete(ordered, built, {
         abortSignal: ac.signal,
         maxTokens: Math.max(4096, Math.floor((activeProfile?.maxContext || 128000) * 0.5)),
         onToken: (chunk) => {
