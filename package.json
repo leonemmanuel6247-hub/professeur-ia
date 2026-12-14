@@ -10,6 +10,7 @@
     "test:prompts": "tsx tests/prompts.contract.ts",
     "test:context": "tsx tests/context.contract.ts",
     "test:pdf": "tsx tests/pdf-text.contract.ts",
+    "test:completion": "tsx tests/completion-loop.contract.ts",
     "prebuild": "expo prebuild --platform android --non-interactive"
   },
   "dependencies": {

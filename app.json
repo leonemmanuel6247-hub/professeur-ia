@@ -2,7 +2,7 @@
   "expo": {
     "name": "Professeur IA",
     "slug": "professeur-ia",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -22,7 +22,7 @@
         "backgroundColor": "#F4F7FF"
       },
       "package": "com.leon.professeuria",
-      "versionCode": 14,
+      "versionCode": 15,
       "permissions": [
         "CAMERA",
         "INTERNET",

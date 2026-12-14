@@ -4,6 +4,9 @@ import { WebView } from "react-native-webview";
 import { useAppStore } from "../store/useAppStore";
 import { buildMessageHtml } from "./richText";
 import { MarkdownView } from "./MarkdownView";
+import { recordBubble, recordScreen } from "../services/diagnostics";
+
+let bubbleCounter = 0;
 
 /**
  * Bulle KaTeX (native) : rend le Markdown/LaTeX dans un WebView dont la
@@ -23,33 +26,79 @@ import { MarkdownView } from "./MarkdownView";
  */
 export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?: number }) {
   const theme = useAppStore((s) => s.theme);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const html = useMemo(() => buildMessageHtml(content, theme), [content, theme]);
+  const indexRef = useRef<number>(0);
+  const startedAtRef = useRef<number>(0);
+  if (indexRef.current === 0) indexRef.current = ++bubbleCounter;
+  const lineCount = useMemo(() => {
+    const text = content || "";
+    return text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 55)), 0);
+  }, [content]);
   const estHeight = useMemo(() => {
     const text = content || "";
-    const lines = text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 55)), 0);
-    return Math.max(160, lines * 34 + 120);
+    const lines = lineCount;
+    const byLines = lines * 34 + 120;
+    // Estimation de securite basee sur le volume de caracteres (pour les longs
+    // paragraphes sans saut de ligne) : on prend la plus grande des deux.
+    const byChars = Math.ceil(text.length / 40) * 22 + 120;
+    return Math.max(160, byLines, byChars);
   }, [content]);
-  const maxHeight = Math.min(24000, Math.max(estHeight * 2.5, 700));
+  // Plafond STRICT = l'estimation du contenu (jamais 2,5x). Sur Android WebView,
+  // une mesure aberrante (= hauteur du viewport) donnait une bulle geante qui
+  // poussait les messages suivants hors ecran : « seules les 1res bulles visibles ».
+  // En refusant toute mesure superieure a l'estimation, une bulle ne peut jamais
+  // etre plus haute que son texte ne le justifie.
+  const overflow = 48;
+  const maxHeight = estHeight + overflow;
 
-  // Hauteur initiale = estimation du contenu (jamais 24px) : evite le flash
-  // minuscule puis le saut, et garantit un cadre raisonnable meme si la
-  // premiere mesure Android est absente ou aberrante.
-  const [h, setH] = useState(estHeight);
+  // Hauteur INITIALE bornee a la taille de l'ecran : demarre court, la mesure
+  // reelle agrandit ensuite (mais jamais au-dela de maxHeight).
+  const initialHeight = Math.min(maxHeight, Math.max(220, Math.round(height * 0.9)));
+  const [h, setH] = useState(initialHeight);
   const [failed, setFailed] = useState(false);
   const lastH = useRef(0);
   const gotMeasure = useRef(false);
+  const rawMeasure = useRef<number | null>(null);
+  const wasClamped = useRef(false);
+  const reported = useRef(false);
+
+  useEffect(() => {
+    recordScreen(width, height);
+  }, [width, height]);
+
+  const report = (fellBack: boolean) => {
+    if (reported.current) return;
+    reported.current = true;
+    recordBubble({
+      index: indexRef.current,
+      chars: (content || "").length,
+      lines: lineCount,
+      estHeight,
+      maxHeight,
+      measured: rawMeasure.current,
+      appliedHeight: h,
+      clamped: wasClamped.current,
+      fellBack,
+      msToMeasure: gotMeasure.current && startedAtRef.current ? Date.now() - startedAtRef.current : null,
+    });
+  };
 
   const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
 
   const applyHeight = (raw: number) => {
     if (!Number.isFinite(raw) || raw <= 4 || raw >= 200000) return;
+    // On accepte la mesure seulement si elle est plausible (<= estimation + marge).
+    // Une valeur plus grande est le bug du viewport : on la ramene a maxHeight.
+    rawMeasure.current = Math.ceil(raw);
     const n = Math.min(Math.ceil(raw), maxHeight);
+    if (Math.ceil(raw) > maxHeight) wasClamped.current = true;
     gotMeasure.current = true;
     if (Math.abs(n - lastH.current) >= 1) {
       lastH.current = n;
       setH(n);
     }
+    report(false);
   };
 
   // Mesure = bas reel du dernier bloc enfant. On evite scrollHeight /
@@ -87,19 +136,35 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   useEffect(() => {
     lastH.current = 0;
     gotMeasure.current = false;
-    setH(estHeight);
+    rawMeasure.current = null;
+    wasClamped.current = false;
+    startedAtRef.current = Date.now();
+    setH(initialHeight);
     setFailed(false);
-  }, [content, estHeight]);
+  }, [content, initialHeight]);
 
   // Filet de securite : WebView chargee mais aucune mesure plausible apres
-  // 2,5 s => on bascule sur le rendu texte pour ne jamais perdre le message.
+  // 1,2 s => on bascule sur le rendu texte NATIF (MarkdownView), qui s'affiche
+  // toujours. Priorite : ne jamais avoir de bulle vide ni de message invisible.
   useEffect(() => {
     if (failed) return;
     const t = setTimeout(() => {
-      if (!gotMeasure.current) setFailed(true);
-    }, 2500);
+      if (!gotMeasure.current) {
+        report(true);
+        setFailed(true);
+      }
+    }, 1200);
     return () => clearTimeout(t);
   }, [failed, html]);
+
+  // Si le composant est demonte avant toute mesure (ex. message hors ecran non
+  // rendu), on enregistre tout de meme une ligne : le rapport montre les bulles
+  // qui n'ont jamais produit de mesure, indices cles du bug d'affichage.
+  useEffect(() => {
+    return () => {
+      report(false);
+    };
+  }, []);
 
   if (failed) {
     return <MarkdownView content={content} />;
