@@ -13,6 +13,7 @@ import { fillPrompt } from "../prompts/defaults";
 import { uid } from "../db/database";
 import { recordResult } from "../services/mastery";
 import { spacing } from "../theme";
+import { extractJsonObject } from "../services/context";
 
 export function ExercisesScreen() {
   const theme = useAppStore((s) => s.theme);
@@ -234,14 +235,5 @@ export function ExercisesScreen() {
 }
 
 function extractJson(text: string): Record<string, unknown> | null {
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const raw = fence ? fence[1] : text;
-  const a = raw.indexOf("{");
-  const b = raw.lastIndexOf("}");
-  if (a < 0) return null;
-  try {
-    return JSON.parse(raw.slice(a, b + 1));
-  } catch {
-    return null;
-  }
+  return extractJsonObject(text);
 }
