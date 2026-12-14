@@ -6,6 +6,7 @@ import { extractSchemaBlocks, stripSchemaFromText } from "../services/context";
 import { useAppStore } from "../store/useAppStore";
 import type { ChatMessage } from "../types";
 import { ExperienceWeb } from "./ExperienceWeb";
+import { KatexBubble } from "./KatexBubble";
 import { MarkdownView } from "./MarkdownView";
 import { useResponsive } from "./ui";
 
@@ -73,7 +74,13 @@ export function MessageBubble({ msg, onCopy, streaming }: MessageBubbleProps) {
           <Text style={{ color: theme.bubbleUserText, fontSize: 15 }}>{msg.content}</Text>
         ) : (
           <>
-            {textContent ? <MarkdownView content={textContent} /> : null}
+            {textContent ? (
+              streaming ? (
+                <MarkdownView content={textContent} />
+              ) : (
+                <KatexBubble content={textContent} maxWidth={bubbleMax - 28} />
+              )
+            ) : null}
             {hasSchema && !schemaHidden && !streaming ? (
               <View style={{ marginTop: 12 }}>
                 <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>

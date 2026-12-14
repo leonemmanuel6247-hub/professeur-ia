@@ -12,6 +12,7 @@
     "test:pdf": "tsx tests/pdf-text.contract.ts",
     "test:completion": "tsx tests/completion-loop.contract.ts",
     "test:latex": "tsx tests/latex.contract.ts",
+    "test:webview": "tsx tests/webview-config.contract.ts",
     "prebuild": "expo prebuild --platform android --non-interactive"
   },
   "dependencies": {

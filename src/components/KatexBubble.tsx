@@ -31,30 +31,33 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const indexRef = useRef<number>(0);
   const startedAtRef = useRef<number>(0);
   if (indexRef.current === 0) indexRef.current = ++bubbleCounter;
+
+  // Largeur reelle de la bulle : sert AVANT l'estimation, car le nombre de
+  // caracteres par ligne depend de la largeur. L'ancien calcul (chars/40)
+  // supposait une colonne etroite : sur un ecran large (paysage) il estimait
+  // ~4x trop de hauteur, d'ou une bulle geante au vide enorme sur l'appareil.
+  const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
+  const charsPerLine = Math.max(20, Math.floor((boundedWidth - 24) / 8.5));
+
   const lineCount = useMemo(() => {
     const text = content || "";
-    return text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 55)), 0);
-  }, [content]);
+    return text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+  }, [content, charsPerLine]);
   const estHeight = useMemo(() => {
-    const text = content || "";
     const lines = lineCount;
-    const byLines = lines * 34 + 120;
-    // Estimation de securite basee sur le volume de caracteres (pour les longs
-    // paragraphes sans saut de ligne) : on prend la plus grande des deux.
-    const byChars = Math.ceil(text.length / 40) * 22 + 120;
-    return Math.max(160, byLines, byChars);
-  }, [content]);
-  // Plafond STRICT = l'estimation du contenu (jamais 2,5x). Sur Android WebView,
-  // une mesure aberrante (= hauteur du viewport) donnait une bulle geante qui
-  // poussait les messages suivants hors ecran : « seules les 1res bulles visibles ».
-  // En refusant toute mesure superieure a l'estimation, une bulle ne peut jamais
-  // etre plus haute que son texte ne le justifie.
-  const overflow = 48;
-  const maxHeight = estHeight + overflow;
+    const byLines = lines * 28 + 90;
+    return Math.max(160, byLines);
+  }, [lineCount]);
+  // Plafond = estimation + marge proportionnelle (fractions/formules rendues
+  // plus hautes que le texte). On garde une borne qui empeche la mesure
+  // aberrante (hauteur de viewport) de creer une bulle geante.
+  const maxHeight = Math.ceil(estHeight * 1.6 + 120);
 
-  // Hauteur INITIALE bornee a la taille de l'ecran : demarre court, la mesure
-  // reelle agrandit ensuite (mais jamais au-dela de maxHeight).
-  const initialHeight = Math.min(maxHeight, Math.max(220, Math.round(height * 0.9)));
+  // Hauteur INITIALE = sobre (estimation, plafonnee a 90% ecran). On ne demarre
+  // JAMAIS au maximum plein-ecran : sinon, avant meme la mesure, la bulle
+  // occupe tout l'ecran et laisse un vide enorme. La mesure reelle agrandit
+  // ensuite (jamais au-dela de maxHeight).
+  const initialHeight = Math.min(estHeight, Math.max(120, Math.round(height * 0.9)));
   const [h, setH] = useState(initialHeight);
   const [failed, setFailed] = useState(false);
   const lastH = useRef(0);
@@ -83,8 +86,6 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       msToMeasure: gotMeasure.current && startedAtRef.current ? Date.now() - startedAtRef.current : null,
     });
   };
-
-  const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
 
   const applyHeight = (raw: number) => {
     if (!Number.isFinite(raw) || raw <= 4 || raw >= 200000) return;
@@ -173,13 +174,13 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   return (
     <WebView
       originWhitelist={["*"]}
-      source={{ html, baseUrl: "about:blank" }}
+      source={{ html }}
       scrollEnabled={false}
       bounces={false}
       overScrollMode="never"
       javaScriptEnabled
       domStorageEnabled
-      mixedContentMode="always"
+      mixedContentMode="never"
       setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={(r) => r.url.startsWith("about:") || r.url.startsWith("data:")}
       injectedJavaScript={probe}

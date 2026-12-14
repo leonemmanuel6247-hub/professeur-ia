@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { Badge, Btn, Card, Chip, Field, H1, H2, Overline, P, Screen, ScreenScroll, SectionHeader } from "../components/ui";
-import { MarkdownView } from "../components/MarkdownView";
+import { KatexBubble } from "../components/KatexBubble";
 import type { RootStackParamList } from "../nav-types";
 import { useAppStore } from "../store/useAppStore";
 import { ExerciseRow } from "../types";
@@ -138,7 +138,7 @@ export function ExercisesScreen() {
               <H2>Enonce</H2>
               <Badge label={`${current.kind} · niv ${current.difficulty}`} tone="primary" />
             </View>
-            <MarkdownView content={current.prompt} />
+            <KatexBubble content={current.prompt} />
             {hintLevel > 0
               ? hints.slice(0, hintLevel).map((h, i) => (
                   <P key={i} muted>
@@ -188,11 +188,11 @@ export function ExercisesScreen() {
             {feedback ? (
               <View style={{ marginTop: 12 }}>
                 <SectionHeader title="Retour du professeur" />
-                <MarkdownView content={feedback} />
+                <KatexBubble content={feedback} />
               </View>
             ) : null}
             <Btn title={showSol ? "Cacher le corrige" : "Voir le corrige"} variant="ghost" onPress={() => setShowSol((s) => !s)} />
-            {showSol ? <MarkdownView content={current.solution} /> : null}
+            {showSol ? <KatexBubble content={current.solution} /> : null}
             <Btn title="Retour liste" variant="ghost" onPress={() => setOpenId(null)} />
           </Card>
         ) : (
