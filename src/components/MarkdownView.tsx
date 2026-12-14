@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useAppStore } from "../store/useAppStore";
+import { Latex, latexToUnicode } from "./Latex";
 
 type Seg =
   | { t: "p"; text: string }
@@ -10,6 +11,7 @@ type Seg =
   | { t: "code"; text: string }
   | { t: "hors"; text: string }
   | { t: "table"; head: string[]; rows: string[][] }
+  | { t: "math"; tex: string }
   | { t: "latex"; text: string; display: boolean };
 
 function isTableSep(line: string): boolean {
@@ -53,6 +55,19 @@ function splitBlocks(src: string): Seg[] {
         i += 1;
       }
       out.push({ t: "table", head, rows });
+      continue;
+    }
+    const dm = line.match(/^\s*\$\$(.+?)\$\$\s*$/);
+    if (dm) {
+      out.push({ t: "math", tex: dm[1].trim() });
+      i += 1;
+      continue;
+    }
+    // Ligne entierement LaTeX (le modele omet parfois les delimiteurs) :
+    // commence par une commande et ne contient aucun mot naturel.
+    if (/^\s*\\[a-zA-Z]/.test(line) && !/\s[a-z]{3,}\s/.test(line)) {
+      out.push({ t: "math", tex: line.trim() });
+      i += 1;
       continue;
     }
     const hm = line.match(/^(#{1,4})\s+(.*)$/);
@@ -146,13 +161,12 @@ function Inline({
                 Clipboard.setStringAsync(p.v).catch(() => undefined);
               }}
               style={{
-                fontFamily: "monospace",
                 color: codeColor,
                 fontStyle: "italic",
-                fontSize: (p.k === "ld" ? 15 : 14) * scale,
+                fontSize: 15 * scale,
               }}
             >
-              {p.k === "ld" ? `\n\n${p.v}\n\n` : p.v}
+              {latexToUnicode(p.v)}
             </Text>
           );
         return <Text key={i}>{p.v}</Text>;
@@ -273,6 +287,18 @@ export function MarkdownView({ content }: { content: string }) {
             >
               <Text style={{ fontFamily: "monospace", color: theme.text, fontSize: 12 * scale }}>{b.text}</Text>
             </Pressable>
+          );
+        if (b.t === "math")
+          return (
+            <ScrollView
+              key={i}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginVertical: 8 }}
+              contentContainerStyle={{ paddingHorizontal: 2 }}
+            >
+              <Latex tex={b.tex} color={theme.latexText} fontSize={17 * scale} />
+            </ScrollView>
           );
         if (b.t === "li")
           return (
