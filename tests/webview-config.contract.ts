@@ -39,10 +39,17 @@ assert(
   "La page doit poster la hauteur via window.ReactNativeWebView.postMessage."
 );
 
-// On doit brancher onMessage pour recevoir la mesure.
-assert(/onMessage=/.test(katex), "KatexBubble doit brancher onMessage.");
+// On ne depend plus de onMessage (mesure indisponible sur l'appareil cible).
 
-// Le repli texte doit rester present (jamais de bulle vide).
-assert(/MarkdownView/.test(katex), "KatexBubble doit conserver le repli MarkdownView.");
+// Sur cet appareil, la mesure onMessage ne remonte jamais (11/11 bulles sans
+// mesure). KatexBubble ne doit donc PLUS basculer sur le rendu texte Unicode
+// faute de mesure : il rend KaTeX a une hauteur explicite et defile en interne.
+assert(
+  !/setFailed\(true\)/.test(katex) || !/!gotMeasure\.current/.test(katex),
+  "KatexBubble ne doit plus abandonner KaTeX faute de mesure (mesure onMessage indisponible)."
+);
+
+// La WebView doit rester defilable en interne (hauteur explicite + scroll).
+assert(/scrollEnabled/.test(katex), "KatexBubble doit activer le defilement interne (scrollEnabled).");
 
 console.log("WebView config contracts passed.");
