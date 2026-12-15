@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { WebView } from "react-native-webview";
 import { useAppStore } from "../store/useAppStore";
@@ -8,13 +8,11 @@ import { recordBubble, recordScreen } from "../services/diagnostics";
 /**
  * Bulle KaTeX (native). Rendu RÉEL de KaTeX (HTML/CSS) dans une WebView.
  *
- * Sur certains appareils (ex. Chromebook Android 28), la WebView ne renvoie
- * JAMAIS de mesure de hauteur via onMessage (constaté : 11/11 bulles sans
- * mesure). On ne dépend donc PAS de onMessage : la hauteur est estimée côté
- * natif à partir de la largeur réelle et de la longueur du texte. La WebView
- * est défilable en interne (scrollEnabled) pour absorber les cas où le rendu
- * réel dépasse l'estimation. Résultat : KaTeX toujours affiché, jamais remplacé
- * par du texte Unicode approximatif.
+ * Le scroll de la bulle doit rester celui de la liste de chat (FlatList) :
+ * scrollEnabled={false} est indispensable — sinon la WebView capture les
+ * gestes et la liste ne défile plus (bug rapporté). La hauteur est estimée
+ * côté natif (largeur × lignes, généreuse) puis ajustée par la mesure réelle
+ * onMessage quand elle arrive (bonus).
  */
 let bubbleCounter = 0;
 
@@ -38,14 +36,19 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
 
   // Hauteur estimee : lignes * interligne + marge, majoree pour les formules
   // (KaTeX rend parfois plus haut que le texte). PAS de plafond a une fraction
-  // de l'ecran : il tronquait les longs messages et rendait la fin inaccessible
-  // au scroll. La marge de securite absorbe l'erreur d'estimation ; scrollEnabled
-  // reste un filet pour les cas extremes.
+  // de l'ecran : il tronquait les longs messages et rendait la fin inaccessible.
   const estHeight = useMemo(() => {
     const byLines = lineCount * 28 + 90;
     return Math.max(140, byLines);
   }, [lineCount]);
-  const boxHeight = Math.ceil(estHeight * 1.4) + 120;
+  const estBox = Math.ceil(estHeight * 1.4) + 120;
+  const [measured, setMeasured] = useState<number | null>(null);
+
+  // Hauteur appliquee : la mesure reelle si elle arrive et est plausible,
+  // sinon l'estimation genereuse. Jamais d'ecrasement de la liste parente.
+  const boxHeight = measured !== null && measured > 4 && measured < 200000
+    ? Math.ceil(measured) + 8
+    : estBox;
 
   useMemo(() => {
     recordScreen(width, height);
@@ -66,17 +69,52 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
     }
   }, []);
 
+  // Probe de mesure : poste le bas reel du dernier bloc (bonus d'ajustement).
+  const probe = `(function(){
+    function post(){
+      try{
+        var b=document.body;
+        var lastBottom=0, k=b.children;
+        for(var i=0;i<k.length;i++){
+          var r=k[i].getBoundingClientRect();
+          if(r.height<=0 && r.width<=0) continue;
+          var bottom=r.top+r.height;
+          if(bottom>lastBottom) lastBottom=bottom;
+        }
+        if(lastBottom<=0) return;
+        var padB=parseFloat(window.getComputedStyle(b).paddingBottom)||0;
+        var h=Math.max(0, Math.ceil(lastBottom-b.getBoundingClientRect().top+padB));
+        if(h>0 && window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(String(h)); }
+      }catch(e){}
+    }
+    post();
+    if(window.ResizeObserver){ try{ new ResizeObserver(post).observe(document.body); }catch(e){} }
+    if(window.MutationObserver){ try{ new MutationObserver(post).observe(document.body,{childList:true,subtree:true,characterData:true}); }catch(e){} }
+    window.addEventListener('load', post);
+    if(document.fonts && document.fonts.ready){ document.fonts.ready.then(post); }
+    setTimeout(post, 60);
+    setTimeout(post, 180);
+    setTimeout(post, 400);
+    setTimeout(post, 900);
+    true;
+  })();`;
+
   return (
     <WebView
       originWhitelist={["*"]}
       source={{ html }}
-      scrollEnabled
+      scrollEnabled={false}
       bounces={false}
       overScrollMode="never"
       javaScriptEnabled
       domStorageEnabled
       mixedContentMode="never"
       setSupportMultipleWindows={false}
+      injectedJavaScript={probe}
+      onMessage={(e) => {
+        const n = Number(e.nativeEvent.data);
+        if (Number.isFinite(n) && n > 4 && n < 200000) setMeasured(n);
+      }}
       onShouldStartLoadWithRequest={(r) => r.url.startsWith("about:") || r.url.startsWith("data:")}
       style={{
         width: boundedWidth,

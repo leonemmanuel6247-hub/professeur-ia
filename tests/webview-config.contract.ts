@@ -49,8 +49,10 @@ assert(
   "KatexBubble ne doit plus abandonner KaTeX faute de mesure (mesure onMessage indisponible)."
 );
 
-// La WebView doit rester defilable en interne (hauteur explicite + scroll).
-assert(/scrollEnabled/.test(katex), "KatexBubble doit activer le defilement interne (scrollEnabled).");
+// Bug rapporte : la bulle capture le geste (scroll interne) et la liste de
+// chat ne defile plus. La WebView doit donc rester NON defilable ; c'est la
+// FlatList parente qui defile, avec la hauteur reelle de la bulle.
+assert(/scrollEnabled=\{false\}/.test(katex), "KatexBubble doit desactiver le scroll interne (scrollEnabled={false}).");
 
 // Le bug rapporte : la bulle tronquee, contenu inaccessible au scroll. Causes :
 // (a) hauteur plafonnee a une fraction de l'ecran, (b) overflow-y:visible dans
