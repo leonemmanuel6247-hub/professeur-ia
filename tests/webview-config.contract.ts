@@ -52,4 +52,17 @@ assert(
 // La WebView doit rester defilable en interne (hauteur explicite + scroll).
 assert(/scrollEnabled/.test(katex), "KatexBubble doit activer le defilement interne (scrollEnabled).");
 
+// Le bug rapporte : la bulle tronquee, contenu inaccessible au scroll. Causes :
+// (a) hauteur plafonnee a une fraction de l'ecran, (b) overflow-y:visible dans
+// la page qui denature le defilement natif.
+const richText = read("src/components/richText.ts");
+assert(
+  !/height\s*\*\s*0\.\d+/.test(katex) && !/viewportCap/.test(katex),
+  "KatexBubble ne doit plus plafonner la hauteur a une fraction de l'ecran (contenu tronque/inaccessible)."
+);
+assert(
+  !/overflow-y\s*:\s*visible/.test(richText),
+  "La page ne doit pas forcer overflow-y:visible (defilement natif denature)."
+);
+
 console.log("WebView config contracts passed.");

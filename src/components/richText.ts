@@ -119,7 +119,7 @@ export function buildMessageHtml(content: string, theme: ThemeColors, bubbleId =
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <style>${KATEX_CSS}</style>
 <style>
-html,body{margin:0;padding:0;background:transparent;overflow-x:hidden;overflow-y:visible;max-width:100%}
+html,body{margin:0;padding:0;background:transparent;overflow-x:hidden;max-width:100%}
 body{padding:1px 2px 2px;color:${theme.text};font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.65;word-wrap:break-word;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
 *{max-width:100%;box-sizing:border-box}
 h1,h2,h3,h4{margin:12px 0 6px;line-height:1.25;word-wrap:break-word;overflow-wrap:anywhere}

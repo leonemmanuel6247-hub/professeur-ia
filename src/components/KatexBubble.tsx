@@ -37,14 +37,15 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   }, [content, charsPerLine]);
 
   // Hauteur estimee : lignes * interligne + marge, majoree pour les formules
-  // (KaTeX rend parfois plus haut que le texte). Bornee a ~90% de l'ecran pour
-  // ne jamais produire une bulle plus haute que la fenetre.
+  // (KaTeX rend parfois plus haut que le texte). PAS de plafond a une fraction
+  // de l'ecran : il tronquait les longs messages et rendait la fin inaccessible
+  // au scroll. La marge de securite absorbe l'erreur d'estimation ; scrollEnabled
+  // reste un filet pour les cas extremes.
   const estHeight = useMemo(() => {
     const byLines = lineCount * 28 + 90;
     return Math.max(140, byLines);
   }, [lineCount]);
-  const viewportCap = Math.round(height * 0.9);
-  const boxHeight = Math.min(estHeight, viewportCap);
+  const boxHeight = Math.ceil(estHeight * 1.4) + 120;
 
   useMemo(() => {
     recordScreen(width, height);
@@ -58,7 +59,7 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
         maxHeight: boxHeight,
         measured: null,
         appliedHeight: boxHeight,
-        clamped: estHeight > viewportCap,
+        clamped: false,
         fellBack: false,
         msToMeasure: null,
       });
