@@ -32,6 +32,7 @@ type DiagnosticsState = {
   bubbles: BubbleRecord[];
   events: string[];
   lastScreen: { width: number; height: number; scale: number; fontScale: number } | null;
+  webviews: { loadEnd: number; message: number; lastMessage: string; errors: number };
 };
 
 const state: DiagnosticsState = {
@@ -39,6 +40,7 @@ const state: DiagnosticsState = {
   bubbles: [],
   events: [],
   lastScreen: null,
+  webviews: { loadEnd: 0, message: 0, lastMessage: "", errors: 0 },
 };
 
 const MAX_EVENTS = 200;
@@ -64,6 +66,20 @@ export function recordScreen(width: number, height: number): void {
 export function recordBubble(rec: BubbleRecord): void {
   state.bubbles.push(rec);
   if (state.bubbles.length > MAX_BUBBLES) state.bubbles.splice(0, state.bubbles.length - MAX_BUBBLES);
+}
+
+export function recordWebViewLoadEnd(): void {
+  state.webviews.loadEnd += 1;
+}
+
+export function recordWebViewMessage(raw: string): void {
+  state.webviews.message += 1;
+  state.webviews.lastMessage = String(raw).slice(0, 80);
+}
+
+export function recordWebViewError(msg: string): void {
+  state.webviews.errors += 1;
+  recordEvent("webview-error", msg.slice(0, 120));
 }
 
 export function clearDiagnostics(): void {
@@ -115,6 +131,13 @@ export async function buildDiagnosticReport(): Promise<string> {
   lines.push(`screen (Dimensions) : ${Math.round(scr.width)} x ${Math.round(scr.height)}`);
   lines.push(`dernier useWindowDimensions : ${s ? `${s.width} x ${s.height}` : "?"}`);
   lines.push(`scale (dp) : ${PixelRatio.get()}   fontScale : ${PixelRatio.getFontScale()}`);
+  lines.push("");
+
+  lines.push("--- WEBVIEWS (canal de mesure) ---");
+  lines.push(
+    `onLoadEnd=${state.webviews.loadEnd}  onMessage=${state.webviews.message}  ` +
+      `erreurs=${state.webviews.errors}  dernierMessage="${state.webviews.lastMessage}"`
+  );
   lines.push("");
 
   lines.push("--- BULLES KATEX (mesures reelles) ---");

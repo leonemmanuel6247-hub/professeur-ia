@@ -4,7 +4,13 @@ import { WebView } from "react-native-webview";
 import { useAppStore } from "../store/useAppStore";
 import { buildMessageHtml } from "./richText";
 import { MarkdownView } from "./MarkdownView";
-import { recordBubble, recordScreen } from "../services/diagnostics";
+import {
+  recordBubble,
+  recordScreen,
+  recordWebViewLoadEnd,
+  recordWebViewMessage,
+  recordWebViewError,
+} from "../services/diagnostics";
 
 let bubbleCounter = 0;
 
@@ -184,15 +190,20 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={(r) => r.url.startsWith("about:") || r.url.startsWith("data:")}
       injectedJavaScript={probe}
-      onError={() => setFailed(true)}
-      onHttpError={() => setFailed(true)}
-      onLoadEnd={(e) => {
+      onError={() => {
+        recordWebViewError("onError");
+        setFailed(true);
+      }}
+      onHttpError={() => {
+        recordWebViewError("onHttpError");
+        setFailed(true);
+      }}
+      onLoadEnd={() => {
         lastH.current = 0;
-        if (Platform.OS !== "web" && e?.nativeEvent?.loading === false && !gotMeasure.current) {
-          // Laisse le probe/la page poster ; le timer de secours prend le relais.
-        }
+        recordWebViewLoadEnd();
       }}
       onMessage={(e) => {
+        recordWebViewMessage(e.nativeEvent.data);
         applyHeight(Number(e.nativeEvent.data));
       }}
       style={{
