@@ -22,7 +22,7 @@
         "backgroundColor": "#F4F7FF"
       },
       "package": "com.leon.professeuria",
-      "versionCode": 14,
+      "versionCode": 15,
       "permissions": [
         "CAMERA",
         "INTERNET",

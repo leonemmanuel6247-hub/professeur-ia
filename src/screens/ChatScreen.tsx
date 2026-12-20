@@ -1,8 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
   Text,
@@ -72,20 +75,102 @@ export function ChatScreen() {
   const [pendingIntro, setPendingIntro] = useState(false);
   const nav = useNavigation<NavigationProp<RootStackParamList>>();
 
-  // Fait defiler en bas uniquement quand une bulle UTILISATEUR apparait (l'utilisateur
-  // vient d'envoyer, il doit voir ce qu'il a envoye). Pendant la generation, on ne
-  // scrolle plus : la hauteur des WebViews grandit de facon asynchrone et un
-  // scrollToEnd repete arrache la lecture / laisse croire que les messages
-  // suivants ne s'affichent pas. Pas de maintainVisibleContentPosition non plus :
-  // il date de la v15 (absente du stable v13) et perturbait le scroll Android
-  // quand la hauteur des cellules change apres coup (re-mesure KaTeX).
+  // SUIVI DU FLUX (correctif bulles n>1 invisibles) : quand l'utilisateur est en
+  // bas de la liste, la vue reste collee en bas pendant la generation — le texte
+  // streamé et les re-mesures KaTeX font grandir le contenu en continu, et sans
+  // suivi la reponse grandissait SOUS la zone visible (le seul scroll existant
+  // etait celui de l'envoi : le premier echange paraissait correct car l'ecran
+  // etait vide et la reponse d'accueil courte, mais des que la conversation se
+  // remplit, "la bulle gagne du volume sans rien afficher"). Des que
+  // l'utilisateur remonte lire (> 90 px du bas), on ne le tire plus ; il se
+  // re-colle automatiquement en revenant en bas.
   const msgCount = messages.length;
   const lastRole = messages.length ? messages[messages.length - 1].role : "";
+  const autoFollowRef = useRef(true);
+  const lastFollowRef = useRef(0);
+  // Vraie taille du contenu et du viewport, mesurees par la liste :
+  // scrollToEnd calcule le bas avec des metriques ESTIMEES de la
+  // VirtualizedList — avec des cellules a hauteur variable (WebViews KaTeX
+  // re-mesurees), l'estimation est fausse et le scroll s'arrete bien avant le
+  // bas (les reponses semblaient alors "ne jamais s'afficher"). On scrolle
+  // donc avec scrollToOffset vers contentHeight - viewportHeight, exact.
+  const contentHRef = useRef(0);
+  const viewportHRef = useRef(0);
+
+  const scrollToBottomNow = useCallback(() => {
+    try {
+      const list = listRef.current;
+      if (!list) return;
+      const contentH = contentHRef.current;
+      const viewportH = viewportHRef.current;
+      if (contentH > 0 && viewportH > 0) {
+        list.scrollToOffset({ offset: Math.max(0, contentH - viewportH), animated: false });
+      } else {
+        list.scrollToEnd({ animated: false });
+      }
+    } catch {
+      /* liste pas encore montee */
+    }
+  }, []);
+
+  const followToBottom = useCallback(() => {
+    if (!autoFollowRef.current) return;
+    const now = Date.now();
+    if (now - lastFollowRef.current < 150) return;
+    lastFollowRef.current = now;
+    scrollToBottomNow();
+  }, [scrollToBottomNow]);
+
+  const onListScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentSize, contentOffset, layoutMeasurement } = e.nativeEvent;
+      contentHRef.current = contentSize.height;
+      viewportHRef.current = layoutMeasurement.height;
+      const dist = contentSize.height - contentOffset.y - layoutMeasurement.height;
+      autoFollowRef.current = dist < 90;
+    },
+    []
+  );
+
+  const onListLayout = useCallback((e: LayoutChangeEvent) => {
+    viewportHRef.current = e.nativeEvent.layout.height;
+  }, []);
+
+  const onListContentSizeChange = useCallback(
+    (_w: number, h: number) => {
+      contentHRef.current = h;
+      followToBottom();
+    },
+    [followToBottom]
+  );
+
+  // Envoi : bulle UTILISATEUR ajoutee => collage immediat en bas, SANS
+  // animation (un scroll anime est interrompu par les repaints de streaming
+  // toutes les 80 ms et ne va jamais au bout sur Android), puis filet de
+  // securite apres le layout. Le suivi du flux est relatif.
   useEffect(() => {
     if (msgCount === 0 || lastRole !== "user") return;
-    const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
-    return () => clearTimeout(t);
-  }, [msgCount, lastRole]);
+    autoFollowRef.current = true;
+    const t1 = setTimeout(scrollToBottomNow, 60);
+    const t2 = setTimeout(scrollToBottomNow, 220);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [msgCount, lastRole, scrollToBottomNow]);
+
+  // Fin de generation (ou nouveau message pendant une pause) : rattrape le
+  // reflow final — le passage Markdown natif -> WebView KaTeX re-mesure la
+  // hauteur de la bulle terminee — pour rester en bas si on y etait.
+  useEffect(() => {
+    if (streaming || !autoFollowRef.current) return;
+    const t1 = setTimeout(scrollToBottomNow, 350);
+    const t2 = setTimeout(scrollToBottomNow, 900);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [streaming, msgCount, scrollToBottomNow]);
 
   const planSections = course && params.mode === "lesson" ? flattenPlan(parsePlan(course.planJson)) : [];
   const currentIdx = params.sectionId ? planSections.findIndex((s) => s.id === params.sectionId) : -1;
@@ -545,6 +630,10 @@ export function ChatScreen() {
           }}
           keyboardShouldPersistTaps="handled"
           removeClippedSubviews={false}
+          onScroll={onListScroll}
+          onLayout={onListLayout}
+          onContentSizeChange={onListContentSizeChange}
+          scrollEventThrottle={60}
           renderItem={({ item }) => (
             <MessageBubble
               msg={item}

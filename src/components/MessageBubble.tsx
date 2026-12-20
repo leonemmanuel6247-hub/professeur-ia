@@ -81,6 +81,7 @@ export function MessageBubble({ msg, onCopy, streaming }: MessageBubbleProps) {
                 <KatexBubble content={textContent} maxWidth={bubbleMax - 28} />
               )
             ) : null}
+            {streaming && !textContent ? <TypingDots /> : null}
             {hasSchema && !schemaHidden && !streaming ? (
               <View style={{ marginTop: 12 }}>
                 <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -203,6 +204,29 @@ export function MessageBubble({ msg, onCopy, streaming }: MessageBubbleProps) {
         </Modal>
       ) : null}
     </View>
+  );
+}
+
+/** Indicateur de frappe : la generation a demarre, le texte arrive. */
+function TypingDots() {
+  const theme = useAppStore((s) => s.theme);
+  const opacity = useRef(new Animated.Value(0.3)).current;
+  React.useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.3, duration: 500, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return (
+    <Animated.Text
+      style={{ color: theme.primary, fontSize: 18, letterSpacing: 6, opacity }}
+    >
+      •••
+    </Animated.Text>
   );
 }
 

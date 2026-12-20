@@ -29,6 +29,10 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const [failed, setFailed] = useState(false);
   const lastH = useRef(0);
   const gotMeasure = useRef(false);
+  // Vrai tant que la page correspondant au html COURANT n'a pas fini de charger :
+  // les postMessage recus avant sont ceux de l'ancienne page (contenu perime)
+  // et ne doivent jamais influer sur la hauteur.
+  const pageReady = useRef(false);
 
   const boundedWidth = Math.max(160, Math.min(maxWidth ?? width * 0.86, width - 48, 680));
 
@@ -42,6 +46,9 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const maxHeight = Math.min(24000, Math.max(estHeight * 2.5, 700));
 
   const applyHeight = (raw: number) => {
+    // Mesure d'une page perimee (ancien contenu pas encore remplace) : a ignorer,
+    // sinon elle epingle une hauteur fausse et la bulle reste vide/desaxee.
+    if (pageReady.current === false) return;
     if (!Number.isFinite(raw) || raw <= 4 || raw >= 200000) return;
     const n = Math.min(Math.ceil(raw), maxHeight);
     gotMeasure.current = true;
@@ -86,8 +93,11 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   useEffect(() => {
     lastH.current = 0;
     gotMeasure.current = false;
-    setH(24);
+    pageReady.current = false;
     setFailed(false);
+    // On ne rabote PAS la hauteur a 24 : la premiere mesure fraiche de la
+    // nouvelle page la corrigera tres vite. Le collapse -> regrow donnait
+    // l'impression d'une bulle qui "gonfle sans rien afficher".
   }, [content]);
 
   // Filet de securite : WebView chargee mais aucune mesure plausible apres
@@ -121,7 +131,11 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       onError={() => setFailed(true)}
       onHttpError={() => setFailed(true)}
       onLoadEnd={(e) => {
+        // La page correspondant au html courant a fini de charger : a partir de
+        // maintenant les mesures poste par le probe/la page sont valides.
+        pageReady.current = true;
         lastH.current = 0;
+        gotMeasure.current = false;
         if (Platform.OS !== "web" && e?.nativeEvent?.loading === false && !gotMeasure.current) {
           // Laisse le probe/la page poster ; le timer de secours prend le relais.
         }
