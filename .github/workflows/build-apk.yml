@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - master
+      - 261214-feat-prompts-accents-schema-expressif
 
 jobs:
   android-apk:
@@ -17,6 +18,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Version de l'app (artifact et fichier APK identifiables)
+        id: ver
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('app.json'))['expo']['version'])")
+          C=$(python3 -c "import json;print(json.load(open('app.json'))['expo']['android']['versionCode'])")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$C" >> "$GITHUB_OUTPUT"
+          echo "slug=v$V-vc$C-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -68,10 +78,21 @@ jobs:
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
 
+      - name: Renommer l'APK avec la version
+        run: |
+          dir=android/app/build/outputs/apk/release
+          cd "$dir"
+          if [ "$(ls -1 *.apk 2>/dev/null | wc -l)" -eq 1 ]; then
+            mv *.apk "ProfesseurIA-${{ steps.ver.outputs.slug }}.apk"
+          else
+            for f in *.apk; do mv "$f" "ProfesseurIA-${{ steps.ver.outputs.slug }}-$(basename "$f")"; done
+          fi
+          ls -la
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: professeur-ia-apk
+          name: professeur-ia-${{ steps.ver.outputs.slug }}
           path: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk

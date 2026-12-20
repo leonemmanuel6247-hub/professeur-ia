@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { WebView } from "react-native-webview";
 import { useAppStore } from "../store/useAppStore";
@@ -21,6 +21,11 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   const { width, height } = useWindowDimensions();
   const html = useMemo(() => buildMessageHtml(content, theme), [content, theme]);
   const reported = useRef(false);
+  // Vrai tant que la page correspondant au html COURANT n'a pas fini de charger :
+  // les postMessage recus avant sont ceux de l'ancienne page (contenu perime)
+  // et ne doivent jamais influer sur la hauteur (sinon une hauteur fausse reste
+  // epinglee et la bulle parait vide/decallee pendant le streaming).
+  const pageReady = useRef(false);
 
   const indexRef = useRef(0);
   if (indexRef.current === 0) indexRef.current = ++bubbleCounter;
@@ -43,6 +48,15 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
   }, [lineCount]);
   const estBox = Math.ceil(estHeight * 1.4) + 120;
   const [measured, setMeasured] = useState<number | null>(null);
+
+  // Nouveau contenu = nouvelle page WebView : on repart de l'estimation
+  // genereuse et on bloque les mesures jusqu'a onLoadEnd de la page courante.
+  // On ne rabote RIEN : le collapse -> regrow donnait l'impression d'une bulle
+  // qui "gonfle sans rien afficher".
+  useEffect(() => {
+    pageReady.current = false;
+    setMeasured(null);
+  }, [html]);
 
   // Hauteur appliquee : la mesure reelle si elle arrive et est plausible,
   // sinon l'estimation genereuse. Jamais d'ecrasement de la liste parente.
@@ -111,7 +125,13 @@ export function KatexBubble({ content, maxWidth }: { content: string; maxWidth?:
       mixedContentMode="never"
       setSupportMultipleWindows={false}
       injectedJavaScript={probe}
+      onLoadEnd={() => {
+        // La page correspondant au html courant a fini de charger : a partir de
+        // maintenant les mesures postees par le probe/la page sont valides.
+        pageReady.current = true;
+      }}
       onMessage={(e) => {
+        if (!pageReady.current) return;
         const n = Number(e.nativeEvent.data);
         if (Number.isFinite(n) && n > 4 && n < 200000) setMeasured(n);
       }}
